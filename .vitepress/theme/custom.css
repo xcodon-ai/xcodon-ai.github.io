@@ -35,6 +35,12 @@
   .VPFeatures .container {
     max-width: calc(var(--vp-layout-max-width) - 64px);
   }
+  /* The home page's Markdown (the Overview) sits in a 1280px box with 64px padding. */
+  .VPHome .vp-doc.container {
+    max-width: calc(var(--vp-layout-max-width) - 64px);
+    padding-left: 0;
+    padding-right: 0;
+  }
 }
 @media (max-width: 959px) {
   /* VitePress pulls a small logo up under the nav with negative margins; a video needs
@@ -74,7 +80,8 @@
    padding so the edges line up. */
 @media (min-width: 960px) and (max-width: 1279px) {
   .VPHome .VPHero,
-  .VPHome .VPFeatures {
+  .VPHome .VPFeatures,
+  .VPHome .vp-doc.container {
     padding-left: 32px;
     padding-right: 32px;
   }
