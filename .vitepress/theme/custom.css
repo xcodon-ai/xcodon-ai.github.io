@@ -1,3 +1,12 @@
+/* The wordmark as in the demo video: a brown "x", then "codon" in the text colour. */
+:root {
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+}
+.VPHero .name .x-mark {
+  color: #d9784f;
+  -webkit-text-fill-color: #d9784f;
+}
+
 /* The hero's right column is sized for a small square logo; give the demo video room. */
 @media (min-width: 960px) {
   .VPHero.has-image .container {

@@ -2,9 +2,9 @@
 layout: home
 
 hero:
-  name: xcodon
-  text: "Academic research agent that executes — locally, reproducibly."
-  tagline: "Turns a paper or dataset into an analysis that actually runs: containers on your own machine, any model including local ones, every step on the record, and mistakes caught, fixed, and remembered."
+  name: '<span class="x-mark">x</span>codon'
+  text: "A Model-Agnostic Research EXecution Layer for AI-Enabled Science"
+  tagline: "Turns a paper or dataset into an analysis that actually runs. Use any model, including local ones. Tools run in containers on your own machine. Every step is checked and kept on the record, so others can reproduce the result."
   actions:
     - theme: brand
       text: Get started
