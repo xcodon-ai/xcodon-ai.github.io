@@ -12,16 +12,18 @@
   .VPHero.has-image .container {
     align-items: center;
   }
+  /* Text and video share the hero half and half. */
   .VPHero.has-image .container .main {
-    max-width: 480px;
+    flex: 1 1 0;
+    max-width: none;
   }
   .VPHero .image {
-    flex-grow: 1;
+    flex: 1 1 0;
     margin: 0 0 0 40px;
   }
   .VPHero .image-container {
     width: 100%;
-    max-width: 880px;
+    max-width: none;
     height: auto;
     transform: none;
   }
