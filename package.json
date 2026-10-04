@@ -1,0 +1,17 @@
+{
+  "name": "xcodon-ai.github.io",
+  "version": "1.0.0",
+  "private": true,
+  "description": "xcodon website and documentation (VitePress)",
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "mermaid": "^11.12.2",
+    "vitepress": "^1.5.0",
+    "vitepress-plugin-mermaid": "^2.0.17"
+  }
+}

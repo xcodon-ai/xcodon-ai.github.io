@@ -1,0 +1,34 @@
+/* The hero's right column is sized for a small square logo; give the demo video room. */
+@media (min-width: 960px) {
+  .VPHero.has-image .container {
+    align-items: center;
+  }
+  .VPHero.has-image .main {
+    max-width: 520px;
+  }
+  .VPHero .image {
+    flex-grow: 1;
+    margin: 0 0 0 48px;
+  }
+  .VPHero .image-container {
+    width: 100%;
+    max-width: 640px;
+    height: auto;
+    transform: none;
+  }
+}
+@media (max-width: 959px) {
+  /* VitePress pulls a small logo up under the nav with negative margins; a video needs
+     ordinary spacing inside the page gutter. */
+  .VPHero.has-image .image {
+    margin: 8px 0 32px;
+  }
+  .VPHero .image-container {
+    width: min(100%, 560px);
+    height: auto;
+    transform: none;
+  }
+}
+.VPHero .image-bg {
+  opacity: 0.35;
+}

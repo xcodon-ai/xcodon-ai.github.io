@@ -1,0 +1,15 @@
+node_modules/
+.vitepress/cache/
+.vitepress/dist/
+
+# Media: demo videos and posters stay out of git
+public/media/
+*.mp4
+*.webm
+*.mov
+*.mkv
+*.avi
+*.gif
+*.mp3
+*.wav
+*.m4a
