@@ -28,11 +28,12 @@
     transform: none;
   }
 }
-/* On wide screens the hero may use more than the default 1152px content width, so the demo
-   video is large enough to read. */
+/* On wide screens the hero and the feature grid use the nav bar's width (the layout maximum
+   less the nav's 32px side padding), so the logo, headline and cards share one left edge. */
 @media (min-width: 1280px) {
-  .VPHero.has-image .container {
-    max-width: 1400px;
+  .VPHero.has-image .container,
+  .VPFeatures .container {
+    max-width: calc(var(--vp-layout-max-width) - 64px);
   }
 }
 @media (max-width: 959px) {
@@ -65,7 +66,16 @@
     margin: 40px 0 0;
   }
   .VPHero .image-container {
-    max-width: 960px;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
+  }
+}
+/* VitePress pads the nav bar 32px but the home sections 64px at these widths; use the nav's
+   padding so the edges line up. */
+@media (min-width: 960px) and (max-width: 1279px) {
+  .VPHome .VPHero,
+  .VPHome .VPFeatures {
+    padding-left: 32px;
+    padding-right: 32px;
   }
 }
