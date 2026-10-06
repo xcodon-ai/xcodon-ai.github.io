@@ -76,7 +76,8 @@ plan_reasoning_effort: high
 | Field | Default | Description |
 |-------|---------|-------------|
 | `model` | `gpt-4o` | LiteLLM model id. **Gemini 3** ids (e.g. `gemini/gemini-3.5-flash`) omit sampling params in xcodon — LiteLLM defaults to **temperature=1.0** (lower values can cause loops or degraded reasoning on Google's side). |
-| `llm_tool_choice` | `"auto"` | `tool_choice` for OpenAI-style chat when tools are passed. Local **vLLM** needs `--enable-auto-tool-choice` and `--tool-call-parser`; or set `null` to omit. |
+| `llm_tool_choice` | `"auto"` | `tool_choice` for the agent loop. `"auto"` sends none (the provider decides) and `"required"` once after a turn stalls in prose. `null` never sends one; local **vLLM** needs this unless started with `--enable-auto-tool-choice` and `--tool-call-parser`. Other values (`"required"`, `"none"`) are sent on every request with tools. |
+| `llm_temperature` | `0.2` | Sampling temperature for the agent loop and `/compact` (0.0–2.0). `null` leaves it to the provider (usually 1.0). Never sent to models that refuse it: GPT-5, Gemini 3, Claude Opus 4.7+ / Sonnet 5+ / Fable, and any Claude model while thinking. |
 | `max_steps` | `20` | Max LLM rounds per user message; feeds LangGraph recursion limit (hard cap — no silent overrun). |
 | `same_tool_max_repeats` | `5` | Blocks identical `(tool_name, arguments)` beyond this count in one turn (`0` disables). |
 | `execution_approval` | `true` | Until the user approves, only read/list/discover tools run. |
