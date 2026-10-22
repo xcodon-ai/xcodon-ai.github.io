@@ -4,7 +4,7 @@ layout: home
 hero:
   name: '<span class="x-mark">x</span>codon'
   text: "A Model-Agnostic Research EXecution Layer for AI-Enabled Science"
-  tagline: "Turns a paper or dataset into an analysis that actually runs. Use any model, including local ones. Tools run in containers on your own machine. Every step is checked and kept on the record, so others can reproduce the result."
+  tagline: "Turns a paper or research plan into an analysis that actually runs. Use any model, including local ones. Tools run in containers on your own machine. Every step is checked and kept on the record, so others can reproduce the result."
   actions:
     - theme: brand
       text: Get started
@@ -47,11 +47,23 @@ features:
 
 **xcodon** is a Python command-line tool and local web app that runs an LLM agent on a research project. Each project is a folder with a plan, your inputs, the agent's workspace and its outputs. The agent reads the paper, plans, runs analyses through reproducible tools, and writes down what it did so you can check it.
 
-Requires Python 3.12, 3.13 or 3.14. Install from a checkout and start:
+It runs on Linux, macOS, HPC (high-performance computing) clusters, and Windows inside WSL2 (Windows Subsystem for Linux).
+
+### Install
+
+One command installs xcodon. It needs no root access and brings its own Python:
 
 ```bash
-uv pip install -e ".[dev]"
-xcodon init myproject && xcodon run myproject
+curl -fsSL https://xcodon.ai/install.sh | bash
+```
+
+The [Guide](/guide#install) lists the installer's options and how to install from a checkout instead.
+
+### Start
+
+```bash
+xcodon onboard                                  # web UI in your browser
+xcodon init myproject && xcodon run myproject   # or the terminal UI
 ```
 
 Released under the **PolyForm Noncommercial License 1.0.0** — noncommercial use only.

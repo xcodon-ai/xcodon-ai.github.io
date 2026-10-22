@@ -14,20 +14,19 @@ Restart if Windows asks. Then open the **Ubuntu** app. Everything below runs in 
 
 ## 2. Install xcodon
 
-```bash
-sudo apt update && sudo apt install -y python3-venv git
-python3 -m venv ~/.venvs/xcodon && source ~/.venvs/xcodon/bin/activate
-```
+Use the xcodon installer. It supports WSL2. It needs no root access and installs its own Python, so you do not need `python3-venv`. It needs `curl` or `wget`, which Ubuntu has.
 
-Download the latest wheel (`xcodon-<version>-py3-none-any.whl`) from the [GitHub releases](https://github.com/xcodon-ai/xcodon/releases) page. Install it from inside Ubuntu:
+Download the latest wheel (`xcodon-<version>-py3-none-any.whl`) from the [GitHub releases](https://github.com/xcodon-ai/xcodon/releases) page. Run the installer from inside Ubuntu and point it at the wheel:
 
 ```bash
-pip install /mnt/c/Users/<you>/Downloads/xcodon-<version>-py3-none-any.whl
+curl -fsSL https://xcodon.ai/install.sh | bash -s -- --wheel /mnt/c/Users/<you>/Downloads/xcodon-<version>-py3-none-any.whl
 ```
 
-The release wheel includes the built web UI. A repo checkout (`pip install -e .`) also works, but it builds the UI with npm on first start (see section 6).
+Without `--wheel`, the installer fetches the latest release itself through a logged-in `gh` or a `GITHUB_TOKEN`. Then open a new Ubuntu shell and check `xcodon --version`. The [Guide](/guide#install) lists all installer options.
 
-Ubuntu 24.04 ships Python 3.12, which xcodon supports.
+The installer adds no desktop launcher on WSL. Start the web UI with `xcodon onboard` (see section 6).
+
+The release wheel includes the built web UI. A repo checkout (`uv pip install -e ".[dev]"`) also works, but it needs Python 3.12, 3.13 or 3.14, and it builds the UI with npm on first start (see section 6). Ubuntu 24.04 ships Python 3.12.
 
 ## 3. Keep projects on the Linux disk
 
@@ -97,10 +96,10 @@ xcodon onboard
 ```
 
 - **Browser.** The workbench opens in your Windows browser. xcodon uses `wslview` when it is installed, and `explorer.exe` otherwise.
-- **Address.** The server listens on `http://127.0.0.1:8420/`. WSL forwards `localhost` to Windows, so the same address works in the Windows browser.
+- **Address.** The server listens on `http://127.0.0.1:8420/`. When 8420 is taken in WSL, xcodon uses the next free port and prints it. WSL forwards `localhost` to Windows, so the same address works in the Windows browser.
 - **Uploads.** Files you upload in the browser go straight to the project. Paths do not matter.
 - **Typed paths.** You can type Windows paths into the form, such as `C:\Users\me\paper.pdf` or a project folder. xcodon turns them into WSL paths, here `/mnt/c/Users/me/paper.pdf`. Paths such as `\\wsl$\Ubuntu\home\me\x.csv` become `/home/me/x.csv`. Data paths are saved in their WSL form.
-- **Building the UI.** A `pip install` includes the built UI, so no Node.js is needed. A repo checkout builds the UI with npm on first start. That needs Node.js installed inside WSL (`sudo apt install nodejs npm`). xcodon skips the Windows npm that WSL finds on the Windows `PATH`, because it cannot build on WSL files.
+- **Building the UI.** The installer and a wheel install include the built UI, so no Node.js is needed. A repo checkout builds the UI with npm on first start. That needs Node.js installed inside WSL (`sudo apt install nodejs npm`). xcodon skips the Windows npm that WSL finds on the Windows `PATH`, because it cannot build on WSL files.
 
 ## Troubleshooting
 
@@ -110,7 +109,7 @@ xcodon onboard
 | Projects are slow, or chmod fails | The project is under `/mnt/c`. Move it to `~/projects`. |
 | `Docker is not usable on this host; running Coala containers … on xcrunner` | Expected when Docker is not running. Start Docker, or keep xcrunner. |
 | The browser does not open | Install `wslu` (`sudo apt install wslu`), or copy the printed URL into your browser. |
-| `npm not found on PATH — install Node.js inside WSL` | Only a Windows npm was found. Run `sudo apt install nodejs npm` in Ubuntu, or install from a release wheel. |
+| `npm not found on PATH — install Node.js inside WSL` | Only a Windows npm was found. Run `sudo apt install nodejs npm` in Ubuntu, or use the installer with a release wheel. |
 | The browser shows "can't reach this page" | Another program on Windows may use port 8420. Start with `--port 8421`. |
 | `localhost` does not reach WSL (often with a VPN) | Add `networkingMode=mirrored` under `[wsl2]` in `%UserProfile%\.wslconfig`, then run `wsl --shutdown`. Or start with `--host 0.0.0.0` and open the address that `hostname -I` prints. |
 | A typed path is "Not a file" | Check the path in Ubuntu with `ls`. Network drives (`\\server\share`) are not translated; copy the file to the Linux disk or upload it. |

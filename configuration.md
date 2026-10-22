@@ -6,7 +6,7 @@ All settings load from **`agent.yaml`** at the project root (via Pydantic). Type
 
 ## Environment variables
 
-At startup, xcodon loads **unset** keys from **`~/.xcodon/.env`** (or `~/.opencodon/.env` when only the pre-0.5.0 directory exists; shell exports always win). Host-wide defaults (model, env) also live in **`~/.xcodon/settings.json`**, written by the workbench's *Save defaults* button and applied on every CLI invocation. Every `XCODON_*` name below is also read as `OPENCODON_*`.
+At startup, xcodon loads **unset** keys from **`~/.xcodon/.env`** (or `~/.opencodon/.env` when only the pre-0.5.0 directory exists). Host-wide defaults (model, API key, base URL, extra env) also live in **`~/.xcodon/settings.json`**. The web workbench's *Save defaults* button writes it. The CLI and the web server apply it at startup, after `.env`. Each source sets only keys that are still unset, so shell exports win, then `.env`, then `settings.json`. Every `XCODON_*` name below is also read as `OPENCODON_*`, except `XCODON_SYSTEM_CERTS` and `XCODON_ALLOW_NATIVE_WINDOWS`.
 
 | Variable | Purpose |
 |----------|---------|
@@ -18,13 +18,15 @@ At startup, xcodon loads **unset** keys from **`~/.xcodon/.env`** (or `~/.openco
 | `XCODON_PROJECTS_REGISTRY` | Override the projects registry JSON path. |
 | `XCODON_SKILL_CACHE_ROOT` | Override the skills.sh download cache (default `~/.xcodon/cache/skills`). |
 | `XCODON_WEB_DIST` | Built web frontend directory for `serve` / `onboard`. |
+| `XCODON_SYSTEM_CERTS=0` | Verify HTTPS (Hypertext Transfer Protocol Secure) with certifi's bundle only. By default xcodon trusts the operating system's certificate store too, so a company proxy that re-signs HTTPS works. |
+| `XCODON_ALLOW_NATIVE_WINDOWS=1` | Start on native Windows anyway (unsupported). xcodon runs on Windows through WSL2 (Windows Subsystem for Linux); see [Windows (WSL2)](/windows-wsl). |
 
 If the LLM check fails at start, the TUI prompts to fix keys and `retry`; one-shot `run -m` exits with hints.
 
 ## Example
 
 ```yaml
-model: gpt-4o
+model: gemini/gemini-3.8-flash
 max_steps: 20
 super_mode: false
 heartbeat_excerpt_max_chars: 6000
@@ -39,7 +41,6 @@ memory_hooks:
   enabled: true
   on_tool_error: true
   on_compaction: true
-  target_folder: reflections
 
 mcp_servers:
   - name: coala-runtime
@@ -75,7 +76,7 @@ plan_reasoning_effort: high
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `model` | `gpt-4o` | LiteLLM model id. **Gemini 3** ids (e.g. `gemini/gemini-3.5-flash`) omit sampling params in xcodon — LiteLLM defaults to **temperature=1.0** (lower values can cause loops or degraded reasoning on Google's side). |
+| `model` | `gemini/gemini-3.8-flash` | LiteLLM model id. The TUI `/model` menu and the web model picker list current Google, Anthropic and OpenAI models; any other LiteLLM id still works when typed in. **Gemini 3 and later** ids (e.g. `gemini/gemini-3.8-flash`, `gemini/gemini-4-argon`) omit sampling params in xcodon — LiteLLM defaults to **temperature=1.0** (lower values can cause loops or degraded reasoning on Google's side). |
 | `llm_tool_choice` | `"auto"` | `tool_choice` for the agent loop. `"auto"` sends none (the provider decides) and `"required"` once after a turn stalls in prose. `null` never sends one; local **vLLM** needs this unless started with `--enable-auto-tool-choice` and `--tool-call-parser`. Other values (`"required"`, `"none"`) are sent on every request with tools. |
 | `llm_temperature` | `0.2` | Sampling temperature for the agent loop and `/compact` (0.0–2.0). `null` leaves it to the provider (usually 1.0). Never sent to models that refuse it: GPT-5, Gemini 3, Claude Opus 4.7+ / Sonnet 5+ / Fable, and any Claude model while thinking. |
 | `max_steps` | `20` | Max LLM rounds per user message; feeds LangGraph recursion limit (hard cap — no silent overrun). |
@@ -94,17 +95,19 @@ plan_reasoning_effort: high
 | `harness_validation_max_continuations` | `3` | Max agent continuations per user message on validation failure. Only used when `harness_gate_enabled: false`; with the gate on, the budget is `harness_gate_max_rounds + harness_judge_max_rounds`. |
 | `harness_gate_enabled` | `true` | Run the **deterministic step gate** (artifacts, declared checks, restrictions, plan-number bindings, Output consistency, sources, deliverables, claims) before any LLM judge. A red gate is reported to the agent as a table with no LLM call. |
 | `harness_gate_max_rounds` | `3` | Agent rounds a step may spend clearing its gate before it is marked `fail_blocked`. |
+| `harness_gate_per_step` | `true` | In super mode, run the step gate as soon as a checklist step is announced done, and send a red step back into the live run instead of waiting for the run to end. A green step costs nothing. |
 | `harness_judge_enabled` | `true` | Run the **LLM judge** for `analysis` and `synthesis` steps whose gate is green. |
 | `harness_judge_max_rounds` | `1` | Solution-LLM revision rounds after a judge `fail_fixable`. |
 | `harness_judge_mechanical_steps` | `false` | Also judge `mechanical` steps (acquire / inventory / upstream pipeline). |
 | `harness_final_review_enabled` | `true` | One **referee pass** over the graded deliverables before the run may stop; it can only append checklist steps for a missing piece of the investigation. |
 | `harness_final_review_max_rounds` | `1` | Referee passes a session may spend. |
-| `skill_auto_apply` | `true` | Auto-merge proposed skill patches into `skills/<name>/SKILL.md`. Set `false` to hold proposals in `skills/_pending/` for manual review. Does not affect skill loading. |
+| `skill_auto_apply` | `true` | `skill_apply_pending` runs a compose step in the same turn: one model call decides MERGE, REVISE or KEEP for the proposal in `skills/_pending/<name>.md`. xcodon validates the result and keeps the old file under `skills/<name>/.history/`. Set `false` to hold proposals in `skills/_pending/` for manual review. Does not affect skill loading. |
+| `skill_file_max_chars` | `20000` | Largest `skills/<name>/SKILL.md` the compose step may write. A merge result over this size is rejected and the skill stays unchanged. |
 | `plan_model` | `null` | Optional stronger model for the **planning-side** calls only (research plan and its regeneration, plan-instruction review, `/codon plan`, `/codon split`, skills.sh keyword extraction and match gate). `null` uses `model`. Pair with `harness_validation_llm_model` to give the step judge and final referee the same model: one fast runner, one strong planner/reviewer. |
 | `plan_reasoning_effort` | `high` | Thinking budget for planning (initial plan, own-data regeneration, `/codon plan`, plan-instruction review, end-of-run referee) on reasoning-capable models. `high` because a weak plan is not recoverable downstream; drop to `medium` if a provider truncates long plan bodies. |
-| `validation_reasoning_effort` | `null` | Thinking budget for the LLM validation judge; `null` sends no `reasoning_effort` (provider default). |
-| `agent_reasoning_effort` | `null` | Thinking budget for the agent loop itself — the busiest call by far; `null` lets the provider decide. |
-| `plan_excerpt_max_chars` | `10000` | Max chars of `outputs/research_plan.md` in system prompt. |
+| `validation_reasoning_effort` | `high` | Thinking budget for the LLM validation judge and the run-end fabrication review. `null` sends no `reasoning_effort`, so the provider default applies (the behavior before 0.5.9). |
+| `agent_reasoning_effort` | `high` | Thinking budget for the agent loop itself. It is the busiest call by far, so it moves both quality and output cost more than any other setting. `null` sends nothing and lets the provider decide (the behavior before 0.5.9). xcodon sends `reasoning_effort` only to models that take it. |
+| `plan_excerpt_max_chars` | `40000` | Max chars of `outputs/research_plan.md` in system prompt. |
 | `heartbeat_excerpt_max_chars` | `6000` | Max chars of `HEARTBEAT.md` (`0` = off). |
 | `vfs_roots` | `inputs`, `workspace`, `outputs` | Project-relative dirs indexed by `WorkspaceVfs`. |
 | `vfs_prompt_max_chars` | `8000` | Max chars of VFS tree + delta in system prompt (`0` = off). Legacy YAML key `project_snapshot_max_chars` is accepted as an alias. |
@@ -113,16 +116,16 @@ plan_reasoning_effort: high
 | `plan_context_digest_max_chars` | `8000` | Recent `outputs/plan_context_digest.md` in `/codon plan` (`0` = off). |
 | `plan_context_digest_file_max_chars` | `48000` | Trim oldest digest sections to cap file size. |
 | `plan_digest_substance_min_chars` | `400` | If digest file ≥ this, `/codon plan` uses shorter checkpoint tail. |
-| `reflection_enabled` | `true` | Post-turn reflection LLM (persists only `### Fix after retries` when pattern matches). |
-| `reflection_skill_folder` | `reflections` | Project `memory/<folder>/` for reflection appends. |
+| `reflection_enabled` | `true` | Post-turn reflection LLM pass. When the transcript shows several failures and then a fix, it writes a lesson entry to the project lesson log, or bumps *Seen* on a known lesson; otherwise it writes nothing. |
+| `reflection_skill_folder` | `reflections` | Project `memory/<folder>/` for the lesson log. `/codon wrap` folds it into host `~/.xcodon/memory/reflections`. |
 | `reflection_model` | `null` | Reflection model; default = `model`. |
 | `reflection_transcript_max_chars` | `24000` | Checkpoint transcript sent to reflection. |
 | `reflection_harness_tail_max_chars` | `12000` | Tail of harness sent to reflection (`0` = skip). |
-| `reflection_skill_file_max_chars` | `40000` | Trim oldest reflection sections in skill file. |
+| `reflection_skill_file_max_chars` | `40000` | Size cap for lesson logs and `memory/hooks.md`. Lesson logs drop the lowest-*Seen*, oldest entries first. |
 | `reflection_on_step_limit` | `false` | Also reflect when turn ends only due to `max_steps`. |
 | `cwl_failure_reflection_enabled` | `true` | Append terminal CWL MCP failures to `outputs/cwl_failures.md`. |
 | `cwl_failure_reflection_max_chars` | `120000` | FIFO cap for that file. |
-| `memory_hooks` | (see below) | Deterministic memory hook appends. |
+| `memory_hooks` | (see below) | Deterministic memory hook appends to `memory/hooks.md`. |
 | `prompt_cache` | (see below) | Provider prompt / KV cache markers on the stable system prefix. |
 | `checkpoint_tool_content_max_chars` | `12000` | Truncate each retained tool message in checkpoint (`0` = off). |
 | `llm_round_tool_output_max_chars` | `48000` | Max total tool output chars returned to the model in one LLM round (`0` = no round budget). |
@@ -141,16 +144,18 @@ plan_reasoning_effort: high
 
 ## `memory_hooks` (`MemoryHooksConfig`)
 
+Hooks append `## Memory hook —` notes to `<project>/memory/hooks.md` with no extra LLM call. `reflection_skill_file_max_chars` caps that file.
+
 | Field | Default | Description |
 |-------|---------|-------------|
 | `enabled` | `true` | Master switch for programmatic hooks. |
 | `on_tool_error` | `true` | Append stub after failed-looking tool output. |
 | `on_compaction` | `true` | Append stub after successful compaction. |
-| `target_folder` | `reflections` | Host-allowed folder name: `reflections`, `domain-instructions`, `resources`, `behavioral-patterns` (invalid → `reflections`). |
+| `target_folder` | `reflections` | No longer used: hooks always write to `memory/hooks.md`. Still accepted so older `agent.yaml` files load. |
 
 ## `prompt_cache` (`PromptCacheConfig`)
 
-When `prompt_cache.enabled` is `true` (default), xcodon attaches provider cache markers to the stable system-prefix block on Anthropic/Gemini (via LiteLLM); OpenAI applies automatic prefix caching. The stable/volatile prompt split always applies regardless of this flag — `enabled` only toggles whether cache breakpoints are sent. Savings depend on provider billing and session shape; do not expect cache hits on single-round turns. MCP hot-load and `/compact` intentionally change the prefix and cause misses. Set `enabled: false` to disable markers only.
+When `prompt_cache.enabled` is `true` (default), xcodon attaches a cache marker to the stable system-prefix block for Claude models (`anthropic/…`, `vertex_ai/claude-…`), which cache only what a marker covers. Gemini and OpenAI cache a repeated prompt start on their own and get no marker: on Gemini a marker would narrow the cache to the marked system text alone. The stable/volatile prompt split always applies regardless of this flag — `enabled` only toggles whether cache breakpoints are sent. Savings depend on provider billing and session shape; do not expect cache hits on single-round turns. MCP hot-load and `/compact` intentionally change the prefix and cause misses. Set `enabled: false` to disable markers only.
 
 ## `tools` (`ToolsConfig`)
 
@@ -166,12 +171,13 @@ When `prompt_cache.enabled` is `true` (default), xcodon attaches provider cache 
 |-------|---------|-------------|
 | `allow_shell` | `true` | Enable `run_shell`. |
 | `shell_timeout_sec` | `120` | Quick-command budget. A longer command is **not** killed; it becomes a long job that xcodon waits for. The result gets a footer with the run time and log path. Web-app processes (`webapps/runner.py`) still use it as a hard kill. |
-| `shell_job_max_sec` | `14400` | Hard cap on one `run_shell` command (4 h). The process group is killed at the cap. |
+| `shell_job_max_sec` | `14400` | Hard cap on one `run_shell` command (4 h). Inside a Slurm job, the cap rises to the job's remaining time less 10 minutes when that is longer. The process group is killed at the cap. |
 | `shell_job_watch_sec` | `30` | Watcher interval: one line per tick to `state/jobs/<id>/watch.log`, and one "still running" line during long container/MCP calls. |
 | `shell_job_stall_sec` | `1800` | Kill a long job when CPU time, output bytes and disk writes all stop growing for this long. Must be larger than `shell_job_watch_sec`. `0` = off. Linux only. **Only the job's own process group is sampled**, so a quiet submission client (`srun`, `sbatch --wait`, `ssh host cmd`) looks idle while the work runs elsewhere — set `0` on HPC or remote hosts. |
 | `shell_job_memory_max` | `80%` | Memory ceiling for one long job, as a systemd value (`80%`, `40G`). The job runs in a systemd user scope, so the kernel's cgroup OOM killer stays inside that scope and a runaway takes itself down instead of the machine. `""` runs without a ceiling. Ignored where systemd user scopes are unavailable. |
 | `shell_job_memory_high` | `""` (off) | Optional throttle below the ceiling. Off by default: measured, a throttle leaves a runaway thrashing until `shell_job_max_sec` instead of being killed in a fraction of a second. |
-| `shell_job_oom_score_adj` | `700` | `oom_score_adj` for a long job's processes. If a global OOM happens anyway (a host with no scope support), the kernel takes the job instead of the user's desktop session. `0` disables. |
+| `shell_job_oom_score_adj` | `700` | `oom_score_adj` for a long job's processes. If a global OOM (out-of-memory) kill happens anyway (a host with no scope support), the kernel takes the job instead of the user's desktop session. `0` disables. |
+| `trace_executions` | `true` | Record what every execution reads, writes and runs in `state/provenance/ledger.jsonl`: `run_shell` under `strace` (when installed), container scripts through a short tracing preamble, MCP tool calls through the paths their arguments name, and files the agent writes itself. The step gate uses this ledger to check that outputs trace back to the input data and that the tools the plan names actually ran. Set `false` to run without tracing; the gate then skips those checks. |
 | `shell_job_keep` | `50` | How many `state/jobs/<id>/` directories to keep. A new long job deletes the oldest first (ids sort by their UTC timestamp). `0` = keep every job. |
 | `shell_job_log_max_bytes` | `20000000` | Cap on each `stdout.log` / `stderr.log` left on disk after a job ends (20 MB). A larger log is rewritten as head + a one-line marker + tail, so one runaway command cannot fill the project disk. `0` = keep the whole log. |
 | `shell_block_outside_project` | `true` | Reject shell that reads outside project (+ allowed temp paths). **Exception:** project-relative `inputs/…` paths that resolve outside via a symlink are allowed for list/read (read-only linked datasets); writes through those links are refused. |
@@ -187,16 +193,17 @@ When `prompt_cache.enabled` is `true` (default), xcodon attaches provider cache 
 | `plan_allow_coala_search` | `true` | `/codon plan` may still search even if `allow_coala_cli` is false. |
 | `plan_allow_coala_skill_import` | `true` | `/codon plan` may `coala_invoke` skill import even if loop disallows coala. |
 | `library_skill_prefetch` | `true` | Before the first analysis script write or `coala_execute_*` with library `packages`, auto-run `coala_search` → `coala skill` → `fetch_local_skill` and defer the write/execute until SKILL.md is loaded. A CLI the script installs itself (`micromamba create … hisat2`, `apt-get install …`) counts as a dependency too, so it takes the same route instead of skipping Coala. With `allow_coala_cli`, a result that shows a CLI is missing names its Coala MCP toolset when the registry has one, and a local download-install of such a tool (`wget …/tool-1.2.tar.gz`, `git clone …/tool`) is deferred once. |
+| `allow_coala_skill_import` | `true` | Let the live agent run `coala_invoke ["coala","skill",…]` to import a toolset's SKILL.md into `.agents/skills/`. `false` removes tool-level playbooks but keeps `coala_search` and MCP imports working. `plan_allow_coala_skill_import` governs the separate `/codon plan` prefetch. |
+| `coala_skill_skip_libraries` | `pandas`, `numpy`, `scipy`, `scikit-learn`, `sklearn`, `matplotlib`, `seaborn` | Libraries for which no Coala skill is fetched. The automatic prefetch skips them, and a manual `coala_search` / `coala_invoke` skill import for them is refused with the reason. Names match case-insensitively, with `.` and `-` treated alike. `[]` fetches a skill for every library. |
 | `skill_finder_enabled` | `true` | When true (default), plan generation and `/codon plan` search skills.sh for a matching domain skill, confirm it against the aim or step text with an LLM gate, and on a match **download and install third-party skill code into the project** (`.agents/skills/`). Set `false` to disable all skills.sh discovery/installation. See *Skill discovery* below. |
 | `skill_finder_timeout_sec` | `120` | Timeout (seconds) for each skills.sh discovery/install HTTP call or `coala skill …` subprocess. |
 | `skill_finder_max_candidates` | `5` | Max candidates kept per query from the skills.sh search API before the LLM match gate runs. |
 | `skill_finder_owner` | `null` | Optional GitHub owner/org filter passed to the skills.sh search (`owner=`); `null` searches all owners. |
-
 | `coala_search_timeout_sec` | `90` | Coala search timeout. |
 | `coala_invoke_timeout_sec` | `600` | Coala invoke (mcp/skill import) timeout. |
 | `coala_execute_timeout_sec` | `3600` | Default `params.timeout` for `coala_execute_*` when omitted (1 h; coala-runtime's own default is 300s). |
 | `coala_execute_timeout_max_sec` | `3600` | Clamp for `params.timeout` (explicit or default). The coala-runtime executor rejects anything above 3600 outright, so a larger value fails the call rather than lengthening it. |
-| `mcp_call_timeout_sec` | `14700` | Read timeout on every MCP tool call. A hung CWL job returns an error instead of blocking the run. Five minutes above `coala_execute_timeout_max_sec` on purpose: at the same value the bare MCP timeout would beat the container's own timeout message and its partial stdout. `0` = unlimited. |
+| `mcp_call_timeout_sec` | `14700` | Read timeout on every MCP tool call. A hung CWL job returns an error instead of blocking the run. Inside a Slurm job, it rises to the job's remaining time less 10 minutes when that is longer. Five minutes above `shell_job_max_sec`, and well above `coala_execute_timeout_max_sec`, on purpose: at the same value the two caps race, and the bare MCP timeout would beat the container's own timeout message and its partial stdout. `0` = unlimited. |
 | `coala_dispatch_python` | `true` | Use coala-client APIs vs `coala` subprocess. |
 | `external_cli` | `command: gemini`, `args: []`, `timeout_sec: 600` | Default handoff CLI (see below). |
 | `handoff_cli_presets` | `{}` | Named presets for `/codon <name>` (merges over built-ins). |
@@ -204,6 +211,7 @@ When `prompt_cache.enabled` is `true` (default), xcodon attaches provider cache 
 | `coala_runtime_default_python_image` | `null` | Default **`docker_image`** for **`coala_execute_python`** when the tool call omits it (e.g. `python:3.12-slim`). Per-call **`params.docker_image`** and SKILL frontmatter still win. |
 | `coala_runtime_default_r_image` | `null` | Default **`docker_image`** for **`coala_execute_r`** when omitted (e.g. `bioconductor/bioconductor_docker:RELEASE_3_20` instead of the stock **`hubentu/coala-runtime-r`** image). |
 | `coala_runtime_enforce_default_images` | `false` | When true, `coala_runtime_default_*_image` replaces any LLM-supplied `params.docker_image` (pinned-runtime runs). |
+| `coala_runtime_base_python_packages` | `pandas`, `numpy`, `scipy`, `scikit-learn`, `matplotlib`, `seaborn` | Packages the stock `coala-runtime-python` image already ships. xcodon drops them from `params.packages` before deciding to build a derived image, so a run that needs only these runs on the default image. Applies only when the run uses the default image. Set `[]` if your image is not the stock one. |
 | `coala_runtime_container_engine` | `"docker"` | `docker`, `singularity`, `apptainer`, `podman`, `xcrunner` — sets **`COALA_CONTAINER_ENGINE`** on that MCP server (**coala-runtime**; same as **`--engine`**). Also sets legacy `COALA_RUNTIME_CONTAINER_ENGINE`. |
 | `coala_runtime_tmpdir_project_relative` | `null` | If set (e.g. `workspace/tmp`), sets **`TMPDIR`** on the **coala-runtime** MCP process to `<project_root>/<path>` so host staging dirs from **coala-runtime** (`tempfile.mkdtemp`) use the project instead of system `/tmp`. Directory is created if missing. Override with `coala_runtime_mcp_extra_env.TMPDIR`. |
 | `xcrunner_env_project_relative` | `".xcrunner-env"` | Folder, relative to the project root, that holds the **xcrunner** writable layer. When the **coala-runtime** engine is `xcrunner`, xcodon passes it as **`XCRUNNER_ENV_DIR`**, so tools installed inside a container (pip, apt, R) persist across calls and runs, keyed by image id. It sits outside `workspace/` so the agent's file tools never see it. Set `null` to disable; override with `coala_runtime_mcp_extra_env.XCRUNNER_ENV_DIR`. With the `xcrunner` engine, xcodon also puts `docker`, `conda`, `mamba` and `micromamba` shims in `<folder>/bin` at the front of its own `PATH` and sets `XCRUNNER_ENV_DIR` for every command it starts, so the agent's docker builds and conda installs go through xcrunner. |
