@@ -14,7 +14,7 @@ A model id is a LiteLLM id. Most ids start with a provider prefix and a slash:
 |--------|----------|---------|
 | `gemini/` | Google Gemini (AI Studio key) | `gemini/gemini-3.8-flash` |
 | `anthropic/` | Anthropic API | `anthropic/claude-sonnet-5-5` |
-| none, or `openai/` | OpenAI API | `gpt-6.1-sol`, `openai/gpt-5.5` |
+| none, or `openai/` | OpenAI API | `gpt-5.5`, `openai/gpt-5.5` |
 | `openai/responses/` | OpenAI API through `/v1/responses` | `openai/responses/gpt-6.1-sol` |
 | `chatgpt/` | ChatGPT subscription sign-in | `chatgpt/gpt-6.1-sol` |
 | `openrouter/` | OpenRouter | `openrouter/<vendor>/<model>` |
@@ -50,7 +50,7 @@ model: anthropic/claude-sonnet-5-5
 Or override it for one run:
 
 ```bash
-xcodon run my-project --model gpt-6.1-sol
+xcodon run my-project --model openai/responses/gpt-6.1-sol
 ```
 
 **TUI `/model` menu.** In the text user interface (TUI), `/model` opens a menu:
@@ -137,16 +137,21 @@ The web UI uses `model` to pre-fill the model for a new project. xcodon maps `ap
 
 | Model id | Key variable | Base URL variable |
 |----------|--------------|-------------------|
+| starts with `openrouter/` | `OPENROUTER_API_KEY` | `OPENROUTER_API_BASE` |
+| starts with `azure/` | `AZURE_API_KEY` | `AZURE_API_BASE` |
+| starts with `hosted_vllm/` | `HOSTED_VLLM_API_KEY` | `HOSTED_VLLM_API_BASE` |
+| starts with `lm_studio/` | `LM_STUDIO_API_KEY` | `LM_STUDIO_API_BASE` |
+| starts with `litellm_proxy/` | `LITELLM_PROXY_API_KEY` | `LITELLM_PROXY_API_BASE` |
+| starts with `ollama/` or `ollama_chat/` | `OLLAMA_API_KEY` | `OLLAMA_API_BASE` |
 | starts with `anthropic/` or contains `claude` | `ANTHROPIC_API_KEY` | `ANTHROPIC_API_BASE` |
 | starts with `gemini/` or contains `gemini` | `GEMINI_API_KEY` | `GEMINI_API_BASE` |
 | contains `ollama` | `OLLAMA_API_KEY` | `OLLAMA_API_BASE` |
-| starts with `openai/` or `azure/`, or contains `gpt` | `OPENAI_API_KEY` | `OPENAI_API_BASE` |
-| contains `openrouter` | `OPENROUTER_API_KEY` | `OPENROUTER_API_BASE` |
+| starts with `openai/`, or contains `gpt` | `OPENAI_API_KEY` | `OPENAI_API_BASE` |
 | anything else | `OPENAI_API_KEY` | `OPENAI_API_BASE` |
 
-The web form shows the variable name next to each field. This mapping does not fit every provider. Azure, vLLM, LM Studio and the LiteLLM proxy read other variables. An OpenRouter id such as `openrouter/anthropic/claude-sonnet-5-5` matches the Claude row first. For these, set the variables in the shell or in `~/.xcodon/.env`. The sections below name them.
+The web form shows the variable name next to each field. A provider prefix wins over a vendor name inside the id: `openrouter/anthropic/claude-sonnet-5-5` uses the OpenRouter variables. Variables the form does not set, such as `AZURE_API_VERSION`, go in the shell or in `~/.xcodon/.env`.
 
-The web UI refuses to save a key whose prefix does not match the model's provider. For example, an `sk-ant-` key with a `gpt-` model fails. It skips this check when you also give a base URL.
+The web UI refuses to save a key whose prefix does not match the model's provider. For example, an `sk-ant-` key with a `gpt-` model fails. It skips this check when you also give a base URL, and for Azure, vLLM, LM Studio, the LiteLLM proxy and Ollama, whose keys have no fixed prefix.
 
 ## Hosted providers with API keys
 
@@ -154,7 +159,7 @@ The web UI refuses to save a key whose prefix does not match the model's provide
 |----------|------------------|--------------|----------------------------|
 | Google Gemini | `gemini/gemini-3.8-flash` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | `GEMINI_API_BASE` |
 | Anthropic | `anthropic/claude-sonnet-5-5` | `ANTHROPIC_API_KEY` | `ANTHROPIC_API_BASE` or `ANTHROPIC_BASE_URL` |
-| OpenAI | `gpt-6.1-sol`, `openai/responses/gpt-6.1-sol` | `OPENAI_API_KEY` | `OPENAI_BASE_URL` or `OPENAI_API_BASE` |
+| OpenAI | `openai/responses/gpt-6.1-sol`, `gpt-5.5` | `OPENAI_API_KEY` | `OPENAI_BASE_URL` or `OPENAI_API_BASE` |
 | OpenRouter | `openrouter/<vendor>/<model>` | `OPENROUTER_API_KEY` or `OR_API_KEY` | `OPENROUTER_API_BASE` |
 | Azure OpenAI | `azure/<deployment-name>` | `AZURE_API_KEY` or `AZURE_OPENAI_API_KEY` | `AZURE_API_BASE` (required), `AZURE_API_VERSION` |
 
@@ -182,7 +187,7 @@ OPENAI_API_KEY=sk-...
 model: openai/responses/gpt-6.1-sol
 ```
 
-OpenAI's chat completions endpoint refuses `reasoning_effort` on a request that carries tools for GPT-6 and the `o` series. The agent loop always carries tools. So for those ids on the plain route, xcodon sends `reasoning_effort: none` in the agent loop. Some models refuse `none` too; `gpt-6.1-sol` is one. Use the `openai/responses/<model>` id instead. LiteLLM sends it to `/v1/responses`, which accepts reasoning effort and tools together.
+OpenAI's chat completions endpoint refuses `reasoning_effort` on a request that carries tools for GPT-6 and the `o` series. The agent loop always carries tools. So for those ids on the plain route, xcodon sends `reasoning_effort: none` in the agent loop. Some models refuse `none` too; `gpt-6.1-sol` is one. Use the `openai/responses/<model>` id instead. LiteLLM sends it to `/v1/responses`, which accepts reasoning effort and tools together. The model list offers GPT-6 models this way.
 
 **OpenRouter.**
 
@@ -226,17 +231,17 @@ LiteLLM signs in with a device code:
 
 Later calls reuse the stored token. LiteLLM refreshes it with the stored refresh token when it expires. Set `CHATGPT_TOKEN_DIR` to change the folder, or `CHATGPT_AUTH_FILE` to change the file name.
 
-LiteLLM cannot start the device-code sign-in inside a running event loop or a worker thread. xcodon makes its model calls from async code, so the first sign-in fails inside xcodon. Sign in once beforehand with the Python environment that runs xcodon:
+xcodon signs in for you before it starts work. This happens when `xcodon run`, the terminal UI or a `/codon` command uses a `chatgpt/` model. It also happens when `xcodon onboard` or `xcodon serve` starts and the saved default model is a `chatgpt/` model. With a stored token, this takes no input.
+
+To sign in on its own, or again after a failed sign-in:
 
 ```bash
-# Installer (uv tool) install:
-"$(uv tool dir)/xcodon/bin/python" -c "from litellm.llms.chatgpt.authenticator import Authenticator; Authenticator().get_access_token()"
-
-# Development checkout with an active virtual environment:
-python -c "from litellm.llms.chatgpt.authenticator import Authenticator; Authenticator().get_access_token()"
+xcodon chatgpt-login
 ```
 
-With the installer's `--prefix DIR`, the Python is `DIR/tools/xcodon/bin/python`. LiteLLM warns that device codes are a common phishing target. Do not share the code.
+LiteLLM cannot start the sign-in inside work that is already running. So if you switch to a `chatgpt/` model inside a running session (for example with `/model` or in the web picker), xcodon reports that a sign-in is needed. Run `xcodon chatgpt-login` in a terminal, then try again.
+
+LiteLLM warns that device codes are a common phishing target. Do not share the code.
 
 ### What xcodon does for `chatgpt/` ids
 
@@ -387,7 +392,7 @@ vllm serve <model> --enable-auto-tool-choice --tool-call-parser <parser>
 llm_tool_choice: null
 ```
 
-The web form's *Base URL* field does not reach vLLM. It sets `OPENAI_API_BASE` for a `hosted_vllm/` id. Put `HOSTED_VLLM_API_BASE` in the shell or in `~/.xcodon/.env`.
+In the web form, the *Base URL* field sets `HOSTED_VLLM_API_BASE` for a `hosted_vllm/` id.
 
 ### LM Studio
 
@@ -467,7 +472,7 @@ The test makes up to three attempts when the connection drops. A key or model er
 |---------|--------------|-----|
 | "The API key was rejected for model …" | The key is missing, wrong, or belongs to another provider. | Check the key variable for the model (see [Where credentials live](#where-credentials-live)). A shell export wins over `.env` and `settings.json`, so an old export can hide a new key. |
 | "Model … is Anthropic, but this API key looks like OpenAI" | Model and key belong to different providers. | Change the model or the key so they match. |
-| Auth error on a `chatgpt/` id that mentions an API key or device-code login | No stored ChatGPT sign-in, or the refresh failed. | Run the sign-in command in [Sign in](#sign-in), then try again. |
+| Auth error on a `chatgpt/` id that mentions an API key or device-code login | No stored ChatGPT sign-in, or the refresh failed. | Run `xcodon chatgpt-login` in a terminal, then try again. See [Sign in](#sign-in). |
 | Gemini uses the wrong key | LiteLLM reads `GOOGLE_API_KEY` before `GEMINI_API_KEY`. | Unset the one you do not want. |
 | "The provider refused model … (HTTP 403)" | The key reached the provider, but it will not serve this model to this key. | Choose another model or check the account behind the key. |
 | HTTP 400 about `temperature` | The model accepts only its default temperature. | Set `llm_temperature: null`. |
