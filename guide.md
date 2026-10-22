@@ -114,7 +114,7 @@ xcodon run myproject --super \
 
 `--subject-kind` is one of `pdf`, `url`, `own-plan`, `template`, `software-project`; `--reproduction-mode` is `paper` or `own-data`.
 
-To run a project again from a clean start, add `--fresh`. It moves the previous run's conversation, notebook, report, checklist progress and check state to a sibling folder, `<project>.pre-fresh-<time>/`. Files in `workspace/` stay. `--fresh` applies to one-shot (`-m`) and unattended runs.
+To run a project again from a clean start, add `--fresh`. It moves the previous run's conversation, notebook, report, checklist progress and check state to a sibling folder, `<project>.pre-fresh-<time>/`. Files in `workspace/` stay. `--fresh` works for the terminal UI, one-shot (`-m`) and unattended runs.
 
 `--reinit` starts the project over as if just created. It moves `workspace/`, `outputs/`, `state/`, `skills/`, `memory/` and the other folders xcodon writes to a sibling folder, `<project>.pre-reinit-<time>/`. It keeps `inputs/`, `agent.yaml` and the MCP config. Nothing is deleted. `--reinit` implies `--fresh`. Both refuse to run while another run of the project is live.
 
