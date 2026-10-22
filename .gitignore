@@ -2,8 +2,7 @@ node_modules/
 .vitepress/cache/
 .vitepress/dist/
 
-# Media: demo videos and posters stay out of git
-public/media/
+# Media: other videos and audio stay out of git; the home page demo is committed
 *.mp4
 *.webm
 *.mov
@@ -13,3 +12,4 @@ public/media/
 *.mp3
 *.wav
 *.m4a
+!public/media/xcodon-demo.mp4

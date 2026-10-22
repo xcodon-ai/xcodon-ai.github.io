@@ -2,8 +2,8 @@
 import { ref } from 'vue'
 import { withBase } from 'vitepress'
 
-// The demo video lives in docs/public/media/, which git ignores: a clone without the file
-// shows the plain hero instead of an empty box.
+// The demo video lives in public/media/. If it fails to load, the plain hero shows instead
+// of an empty box.
 const failed = ref(false)
 </script>
 
