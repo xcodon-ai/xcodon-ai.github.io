@@ -34,6 +34,7 @@ export default withMermaid(
             { text: 'Overview', link: '/docs' },
             { text: 'Agent & tools', link: '/agent' },
             { text: 'Configuration', link: '/configuration' },
+            { text: 'LLM configuration', link: '/llm-configuration' },
             { text: 'Windows (WSL2)', link: '/windows-wsl' },
             { text: 'Config field reference', link: '/config-reference' },
             { text: 'Agent backend', link: '/agent-backends' },
