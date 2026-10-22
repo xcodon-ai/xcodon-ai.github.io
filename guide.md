@@ -2,10 +2,6 @@
 
 Get xcodon running and start your first research project.
 
-::: tip Renamed at 0.5.0
-xcodon was **opencodon** until 0.4.x. The `opencodon` command and your existing `~/.opencodon` folder keep working for one release.
-:::
-
 ## Requirements
 
 - Linux (x86_64 or arm64), macOS, or Windows inside WSL2 (Windows Subsystem for Linux). See [Windows (WSL2)](/windows-wsl).
