@@ -10,12 +10,39 @@ export default withMermaid(
   defineConfig({
     title: 'xcodon',
     description:
-      'Lightweight academic research agent: TUI, LiteLLM, MCP, Coala, checkpoint and harness.',
+      'A model-agnostic research execution layer for AI-enabled science. Turn a paper or a ' +
+      'research plan into an analysis that runs, checked and kept on the record.',
     base: '/',
     lang: 'en-US',
     srcExclude: ['README.md'],
+    appearance: 'dark',
+
+    head: [
+      ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/brand/favicon-32.png' }],
+      ['link', { rel: 'icon', type: 'image/png', sizes: '64x64', href: '/brand/favicon-64.png' }],
+      ['link', { rel: 'apple-touch-icon', href: '/brand/apple-touch-icon.png' }],
+      ['meta', { name: 'theme-color', content: '#0a0d13' }],
+      ['meta', { property: 'og:type', content: 'website' }],
+      ['meta', { property: 'og:site_name', content: 'xcodon' }],
+      ['meta', { property: 'og:title', content: 'xcodon — research that actually runs' }],
+      [
+        'meta',
+        {
+          property: 'og:description',
+          content:
+            'Turn a paper or a research plan into an analysis that runs. Any model, tools in ' +
+            'containers, every step checked and kept on the record.',
+        },
+      ],
+      ['meta', { property: 'og:image', content: 'https://xcodon-ai.github.io/brand/og-image.png' }],
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ],
 
     themeConfig: {
+      // The mark is the "x" of the wordmark; the site title supplies "codon".
+      logo: { src: '/brand/xcodon-mark.png', alt: 'x' },
+      siteTitle: 'codon',
+
       nav: [
         { text: 'Home', link: '/' },
         { text: 'Guide', link: '/guide' },
@@ -52,7 +79,7 @@ export default withMermaid(
       },
 
       footer: {
-        message: 'xcodon documentation',
+        message: 'Released under the PolyForm Noncommercial License 1.0.0. Noncommercial use only.',
         copyright: 'Copyright © xcodon-ai',
       },
 

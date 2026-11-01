@@ -25,8 +25,18 @@ this repository, run:
 python scripts/gen_config_reference.py
 ```
 
-## Demo video
+## Home page
 
-The home page plays `public/media/xcodon-demo.mp4` (with `xcodon-demo-poster.png`). Media files
-are not kept in git, so the hero shows the headline alone until the video is present at build time
-or served from elsewhere.
+`index.md` only mounts the `XHome` component; the page itself is
+`.vitepress/theme/XHome.vue`. Brand colours and the dark/light tokens it uses are in
+`.vitepress/theme/custom.css`.
+
+The product window plays `public/media/xcodon-demo.mp4` (with `xcodon-demo-poster.png`). If the
+video fails to load, the poster image shows instead.
+
+## Brand
+
+`public/brand/` holds the logo files: `xcodon-mark.png` (the helix "x", transparent),
+`xcodon-logo.png` (the full wordmark, for light backgrounds), the favicons and `og-image.png`
+(the social preview). The nav shows the mark followed by the site title "codon", so the wordmark
+stays readable in dark mode.
