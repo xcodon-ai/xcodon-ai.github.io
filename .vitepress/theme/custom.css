@@ -1,88 +1,93 @@
-/* The wordmark as in the demo video: a brown "x", then "codon" in the text colour. */
+/* Brand colours from the xcodon logo: a navy wordmark and a blue-to-cyan helix. */
 :root {
-  --vp-home-hero-name-color: var(--vp-c-text-1);
-}
-.VPHero .name .x-mark {
-  color: #d9784f;
-  -webkit-text-fill-color: #d9784f;
+  --xh-navy: #0b2a5c;
+  --xh-blue: #1d6fd1;
+  --xh-sky: #4aa8ea;
+  --xh-cyan: #18cfe6;
+  --xh-aqua: #7ef3f4;
+  --xh-display: 'Montserrat Variable', 'Montserrat', var(--vp-font-family-base);
+
+  --vp-c-brand-1: #1b63c2;
+  --vp-c-brand-2: #1d6fd1;
+  --vp-c-brand-3: #1d6fd1;
+  --vp-c-brand-soft: rgba(29, 111, 209, 0.14);
+
+  /* Home page tokens, light. */
+  --xh-word: var(--xh-navy);
+  --xh-grad-a: #1d6fd1;
+  --xh-grad-b: #0fb5cc;
+  --xh-accent: #1b63c2;
+  --xh-accent-border: rgba(29, 111, 209, 0.4);
+  --xh-card: #ffffff;
+  --xh-screen: #f5f8fc;
+  --xh-chip: rgba(255, 255, 255, 0.7);
+  --xh-chip-strong: rgba(11, 42, 92, 0.07);
+  --xh-icon-bg: rgba(29, 111, 209, 0.1);
+  --xh-border: rgba(11, 42, 92, 0.1);
+  --xh-border-strong: rgba(11, 42, 92, 0.18);
+  --xh-ring: rgba(255, 255, 255, 0.6);
+  --xh-shadow: rgba(11, 42, 92, 0.35);
+  --xh-glow-1: rgba(29, 111, 209, 0.18);
+  --xh-glow-2: rgba(24, 207, 230, 0.16);
+  --xh-glow-3: rgba(74, 168, 234, 0.14);
+  --xh-dot: rgba(11, 42, 92, 0.12);
+  --xh-btn-bg: var(--xh-navy);
+  --xh-btn-bg-hover: #123a7a;
+  --xh-btn-text: #ffffff;
+  --xh-ok: #0f8a5f;
+  --xh-ok-soft: rgba(15, 138, 95, 0.12);
 }
 
-/* The hero's right column is sized for a small square logo; give the demo video room. */
-@media (min-width: 960px) {
-  .VPHero.has-image .container {
-    align-items: center;
-  }
-  /* Text and video share the hero half and half. */
-  .VPHero.has-image .container .main {
-    flex: 1 1 0;
-    max-width: none;
-  }
-  .VPHero .image {
-    flex: 1 1 0;
-    margin: 0 0 0 40px;
-  }
-  .VPHero .image-container {
-    width: 100%;
-    max-width: none;
-    height: auto;
-    transform: none;
-  }
+.dark {
+  --vp-c-bg: #0a0d13;
+  --vp-c-bg-alt: #07090e;
+  --vp-c-bg-elv: #11151d;
+  --vp-c-bg-soft: #11151d;
+
+  --vp-c-brand-1: #5cc4f0;
+  --vp-c-brand-2: #3fb0e6;
+  --vp-c-brand-3: #1d6fd1;
+  --vp-c-brand-soft: rgba(74, 168, 234, 0.16);
+
+  /* Home page tokens, dark. */
+  --xh-word: #f3f6fb;
+  --xh-grad-a: #4aa8ea;
+  --xh-grad-b: #7ef3f4;
+  --xh-accent: #5cc4f0;
+  --xh-accent-border: rgba(92, 196, 240, 0.4);
+  --xh-card: #10141b;
+  --xh-screen: #0b0f15;
+  --xh-chip: rgba(255, 255, 255, 0.04);
+  --xh-chip-strong: rgba(255, 255, 255, 0.08);
+  --xh-icon-bg: rgba(74, 168, 234, 0.12);
+  --xh-border: rgba(255, 255, 255, 0.08);
+  --xh-border-strong: rgba(255, 255, 255, 0.16);
+  --xh-ring: rgba(255, 255, 255, 0.03);
+  --xh-shadow: rgba(24, 120, 220, 0.45);
+  --xh-glow-1: rgba(29, 111, 209, 0.38);
+  --xh-glow-2: rgba(24, 207, 230, 0.2);
+  --xh-glow-3: rgba(74, 168, 234, 0.18);
+  --xh-dot: rgba(255, 255, 255, 0.07);
+  --xh-btn-bg: #f3f6fb;
+  --xh-btn-bg-hover: #ffffff;
+  --xh-btn-text: #0a0d13;
+  --xh-ok: #4fd1a1;
+  --xh-ok-soft: rgba(79, 209, 161, 0.12);
 }
-/* On wide screens the hero and the feature grid use the nav bar's width (the layout maximum
-   less the nav's 32px side padding), so the logo, headline and cards share one left edge. */
-@media (min-width: 1280px) {
-  .VPHero.has-image .container,
-  .VPFeatures .container {
-    max-width: calc(var(--vp-layout-max-width) - 64px);
-  }
-  /* The home page's Markdown (the Overview) sits in a 1280px box with 64px padding. */
-  .VPHome .vp-doc.container {
-    max-width: calc(var(--vp-layout-max-width) - 64px);
-    padding-left: 0;
-    padding-right: 0;
-  }
+
+/* Nav: the logo mark is the "x", the site title supplies "codon", as in the wordmark. */
+.VPNavBarTitle .logo {
+  height: 26px;
+  margin-right: 1px;
 }
-@media (max-width: 959px) {
-  /* VitePress pulls a small logo up under the nav with negative margins; a video needs
-     ordinary spacing inside the page gutter. */
-  .VPHero.has-image .image {
-    margin: 8px 0 32px;
-  }
-  .VPHero .image-container {
-    width: min(100%, 560px);
-    height: auto;
-    transform: none;
-  }
+.VPNavBarTitle .title {
+  font-family: var(--xh-display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
-.VPHero .image-bg {
-  opacity: 0.35;
-}
-/* Between tablet and wide desktop, a side-by-side video would be small: put it under the
-   headline at full width instead. */
-@media (min-width: 960px) and (max-width: 1279px) {
-  .VPHero.has-image .container {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .VPHero.has-image .container .main {
-    max-width: 720px;
-  }
-  .VPHero .image {
-    order: 2;
-    margin: 40px 0 0;
-  }
-  .VPHero .image-container {
-    max-width: none;
-    margin: 0;
-  }
-}
-/* VitePress pads the nav bar 32px but the home sections 64px at these widths; use the nav's
-   padding so the edges line up. */
-@media (min-width: 960px) and (max-width: 1279px) {
-  .VPHome .VPHero,
-  .VPHome .VPFeatures,
-  .VPHome .vp-doc.container {
-    padding-left: 32px;
-    padding-right: 32px;
-  }
+
+/* The home page draws its own sections; drop the default bottom margin under them. */
+.VPHome {
+  margin-bottom: 0 !important;
 }

@@ -1,9 +1,11 @@
-import { h } from 'vue'
 import DefaultTheme from 'vitepress/theme'
-import HeroVideo from './HeroVideo.vue'
+import '@fontsource-variable/montserrat'
+import XHome from './XHome.vue'
 import './custom.css'
 
 export default {
   extends: DefaultTheme,
-  Layout: () => h(DefaultTheme.Layout, null, { 'home-hero-image': () => h(HeroVideo) }),
+  enhanceApp({ app }) {
+    app.component('XHome', XHome)
+  },
 }
