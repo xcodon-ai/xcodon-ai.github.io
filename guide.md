@@ -131,6 +131,18 @@ To run a project again from a clean start, add `--fresh`. It moves the previous 
 | `skills/`, `memory/` | Notes the agent keeps for itself. |
 | `state/` | Session and checkpoint state. Leave it alone. |
 
+## Shrink a large state file
+
+xcodon saves the conversation in `state/deepagents.sqlite` so a session can resume. It cleans up that file after each turn, and during a long turn. A file over 1 GB is too large to clean up during a turn. Older xcodon versions could leave a file that large. xcodon then prints a notice with the command to run.
+
+Close every session in the project, then run:
+
+```bash
+xcodon compact-state myproject
+```
+
+It rewrites the file with the latest state of each conversation, so the next session resumes where the last one stopped. It needs free disk space for one copy of the conversation. A file of many gigabytes can take several minutes. It stops with a message while a session still has the file open. If anything fails, the file stays as it was.
+
 ## Next
 
 - [Documentation](/docs) — how the agent works, every setting, the tool catalog, development.
