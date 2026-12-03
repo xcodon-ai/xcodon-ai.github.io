@@ -3,7 +3,7 @@
 #
 #   curl -fsSL <url>/install.sh | bash
 #   curl -fsSL <url>/install.sh | bash -s -- --prefix /scratch/$USER/xcodon
-#   bash install.sh --wheel ./xcodon-0.5.9-py3-none-any.whl
+#   bash install.sh --wheel ./xcodon-0.6.1-py3-none-any.whl
 #
 # No root needed. uv supplies its own Python, so the system Python (an old CentOS 3.6, a conda
 # build with a broken sqlite) is never touched. xcodon goes into its own environment with the
@@ -319,7 +319,7 @@ PY
 
   die "could not find an xcodon package to install.
   xcodon is not on PyPI yet and its GitHub repository ($REPO) is private, so one of these is needed:
-    --wheel PATH_OR_URL        a wheel you were given, e.g. xcodon-0.5.9-py3-none-any.whl
+    --wheel PATH_OR_URL        a wheel you were given, e.g. xcodon-0.6.1-py3-none-any.whl
     gh auth login              then rerun (needs access to $REPO)
     GITHUB_TOKEN=<token>       a token with read access to $REPO"
 }
@@ -419,6 +419,7 @@ LAUNCHER_MARK="Written by the xcodon installer"
 LAUNCH_DIR="$(dirname "$ENV_FILE")"
 MAC_APP="$HOME/Applications/xcodon.app"
 DESKTOP_ENTRY="${XDG_DATA_HOME:-$HOME/.local/share}/applications/xcodon.desktop"
+ICON_FILE="$LAUNCH_DIR/launcher-icon.png"
 LAUNCHER=""
 LAUNCH_ICON=""
 
@@ -463,13 +464,32 @@ EOF
   chmod +x "$LAUNCHER"
 }
 
+# The xcodon icon ships in the package (the web UI uses it). Copy it next to the launcher, where an
+# upgrade that moves the package's files does not break the link. Older releases have no icon;
+# the launcher then gets the desktop's default one.
+copy_icon() {
+  local py src
+  py="$("$UV" tool dir 2>/dev/null)/xcodon/bin/python"
+  [ -x "$py" ] || return 1
+  src="$("$py" -I -c 'import importlib.util, pathlib
+p = pathlib.Path(importlib.util.find_spec("xcodon").origin).parent / "web/static/brand/xcodon-icon-512.png"
+print(p if p.is_file() else "")' 2>/dev/null)"
+  [ -n "$src" ] && cp "$src" "$ICON_FILE"
+}
+
 write_mac_app() {
   if [ -e "$MAC_APP" ] && ! ours "$MAC_APP/Contents/MacOS/xcodon"; then
     warn "$MAC_APP exists and was not made by this installer; leaving it alone"
     return 1
   fi
   rm -rf "$MAC_APP"
-  mkdir -p "$MAC_APP/Contents/MacOS"
+  mkdir -p "$MAC_APP/Contents/MacOS" "$MAC_APP/Contents/Resources"
+  # Finder wants an .icns file; sips ships with macOS and converts the PNG.
+  local icon_key=""
+  if copy_icon && have sips \
+    && sips -s format icns "$ICON_FILE" --out "$MAC_APP/Contents/Resources/xcodon.icns" >/dev/null 2>&1; then
+    icon_key="<key>CFBundleIconFile</key><string>xcodon</string>"
+  fi
   cat > "$MAC_APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -481,6 +501,7 @@ write_mac_app() {
   <key>CFBundleDisplayName</key><string>xcodon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
+  $icon_key
 </dict>
 </plist>
 EOF
@@ -498,6 +519,8 @@ write_desktop_entry() {
     return 1
   fi
   mkdir -p "$(dirname "$DESKTOP_ENTRY")"
+  local icon_line=""
+  if copy_icon; then icon_line="Icon=$ICON_FILE"; fi
   cat > "$DESKTOP_ENTRY" <<EOF
 [Desktop Entry]
 # $LAUNCHER_MARK.
@@ -507,6 +530,7 @@ Comment=Open the xcodon web UI
 Exec="$LAUNCHER"
 Terminal=true
 Categories=Science;Biology;
+$icon_line
 EOF
   if have update-desktop-database; then
     update-desktop-database "$(dirname "$DESKTOP_ENTRY")" >/dev/null 2>&1 || true
@@ -529,6 +553,7 @@ remove_launcher() {
     if ours "$f"; then rm -f "$f"; fi
   done
   if ours "$MAC_APP/Contents/MacOS/xcodon"; then rm -rf "$MAC_APP"; fi
+  rm -f "$ICON_FILE"
 }
 
 # ---------------------------------------------------------------------------------------------
