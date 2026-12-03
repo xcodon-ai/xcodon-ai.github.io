@@ -222,13 +222,16 @@ const smallFeatures = [
                 toolsets, plus Python and R in containers on your machine. Real runs, not
                 simulations.
               </p>
+              <a class="xh-link" href="https://coala.info/mp/" target="_blank" rel="noopener">
+                Browse Coala tools and skills →
+              </a>
             </div>
             <div class="xh-shot xh-term" aria-hidden="true">
-              <div class="xh-term-line"><span class="k">Build</span>image r-base + DESeq2<span class="ok">ready</span></div>
-              <div class="xh-term-line"><span class="k">Run</span>Rscript workspace/de.R<span class="ok">exit 0</span></div>
-              <div class="xh-term-line"><span class="k">Tool</span>coala · fastqc<span class="ok">exit 0</span></div>
-              <div class="xh-term-line"><span class="k">Write</span>outputs/de_results.csv</div>
-              <div class="xh-engines">
+              <div class="xh-term-line"><span class="k">library</span><span class="v">coala search deseq2</span></div>
+              <div class="xh-term-line"><span class="k">skill</span><span class="v">coala skill <span class="nb">bioconductor-deseq2</span></span></div>
+              <div class="xh-term-line"><span class="k">run</span><span class="v">Rscript workspace/de.R</span></div>
+              <div class="xh-term-line"><span class="k">tool</span><span class="v">coala search fastqc</span></div>
+              <div class="xh-term-line"><span class="k">mcp</span><span class="v">coala mcp fastqc</span></div>              <div class="xh-engines">
                 <span>Docker</span><span>Podman</span><span>Apptainer</span><span>Singularity</span><span>xcrunner</span>
               </div>
             </div>
@@ -239,9 +242,8 @@ const smallFeatures = [
             <div class="xh-card-text">
               <h3>Every step is checked</h3>
               <p>
-                A fixed gate checks each finished step. A model judge grades the analysis. Before
-                the run may stop, a referee reads the results and adds steps for anything
-                missing.
+                A fixed gate checks each finished step. A model judge grades the analysis. At the
+                end, a referee adds steps for anything missing.
               </p>
             </div>
             <div class="xh-shot" aria-hidden="true">
@@ -684,6 +686,9 @@ const smallFeatures = [
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.xh-bento > .xh-card:not(.xh-card-wide) {
+  gap: 16px;
+}
 .xh-card {
   display: flex;
   flex-direction: column;
@@ -725,7 +730,7 @@ const smallFeatures = [
 }
 .xh-link {
   display: inline-block;
-  margin-top: 14px;
+  margin-top: 6px;
   font-size: 14px;
   font-weight: 600;
   color: var(--xh-accent);
@@ -748,8 +753,10 @@ const smallFeatures = [
 }
 
 /* Small "screenshots" inside cards */
+/* The panel starts right under the text and stretches to the bottom of the card, so the panels
+   of cards side by side end level. */
 .xh-shot {
-  margin-top: auto;
+  flex: 1;
   padding: 16px;
   border: 1px solid var(--xh-border);
   border-radius: 12px;
@@ -861,22 +868,24 @@ const smallFeatures = [
 }
 .xh-term-line {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 12px;
   padding: 8px 0;
   border-bottom: 1px dashed var(--xh-border);
   color: var(--vp-c-text-1);
-  white-space: nowrap;
-  overflow: hidden;
 }
 .xh-term-line .k {
   flex: none;
-  width: 48px;
+  width: 60px;
   color: var(--vp-c-text-3);
 }
-.xh-term-line .ok {
-  margin-left: auto;
-  color: var(--xh-ok);
+/* A long command wraps inside the panel instead of being cut off. */
+.xh-term-line .v {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.xh-term-line .nb {
+  white-space: nowrap;
 }
 .xh-engines {
   display: flex;
