@@ -434,11 +434,13 @@ validation_reasoning_effort: high
 |-------|---------|--------|--------|
 | `llm_temperature` | `0.2` | `0.0`–`2.0`, or `null` | Temperature for the agent loop and the `/compact` summary. `null` leaves it to the provider. |
 | `llm_tool_choice` | `auto` | `auto`, `null`, `required`, `none` | `auto` sends none, and sends `required` once after a turn that answered in prose instead of acting. `null` never sends one. Other values go on every request that carries tools. |
-| `agent_reasoning_effort` | `high` | `low`, `medium`, `high`, `null` | Thinking budget for the agent loop. `null` sends nothing. |
-| `plan_reasoning_effort` | `high` | `low`, `medium`, `high` | Thinking budget for planning, the plan-instruction review and the end-of-run referee. |
-| `validation_reasoning_effort` | `high` | `low`, `medium`, `high`, `null` | Thinking budget for the validation judge and the run-end fabrication review. `null` sends nothing. |
+| `agent_reasoning_effort` | `high` | `low`, `medium`, `high`, `xhigh`, `max`, `null` | Thinking budget for the agent loop. `null` sends nothing. |
+| `plan_reasoning_effort` | `high` | `low`, `medium`, `high`, `xhigh`, `max` | Thinking budget for planning, the plan-instruction review and the end-of-run referee. |
+| `validation_reasoning_effort` | `high` | `low`, `medium`, `high`, `xhigh`, `max`, `null` | Thinking budget for the validation judge and the run-end fabrication review. `null` sends nothing. |
 
-xcodon never sends a custom temperature to models that refuse one: the GPT-5 family, GPT-6 and later, the `o` series, Gemini 3 and later, and the Claude models listed in [How xcodon handles Claude](#how-xcodon-handles-claude). It sends `reasoning_effort` only when LiteLLM says the model accepts it.
+xcodon never sends a custom temperature to models that refuse one: the GPT-5 family, GPT-6 and later, the `o` series, Gemini 3 and later, and the Claude models listed in [How xcodon handles Claude](#how-xcodon-handles-claude). It sends `reasoning_effort` only when LiteLLM says the model accepts it. `xhigh` and `max` go only to models whose LiteLLM entry lists them, such as GPT-6.x. Other models get the highest level they take: `max` becomes `xhigh` or `high`.
+
+On tool-bearing calls, GPT-6.1 Terra thinks for almost no tokens at `high` and `xhigh`. At `max`, it thinks for several hundred tokens before it acts. If a GPT-6.x run shows near-zero reasoning in the notebook's **Token usage** lines, try `agent_reasoning_effort: max`.
 
 For one-shot calls (planning, review, summaries), xcodon also learns from a refusal. If the provider rejects `temperature`, `max_tokens` or `reasoning_effort` beside tools, xcodon fixes the request and sends it once more.
 

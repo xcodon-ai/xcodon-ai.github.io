@@ -6,7 +6,7 @@ All settings load from **`agent.yaml`** at the project root (via Pydantic). Type
 
 ## Environment variables
 
-At startup, xcodon loads **unset** keys from **`~/.xcodon/.env`** (or `~/.opencodon/.env` when only the pre-0.5.0 directory exists). Host-wide defaults (model, API key, base URL, extra env) also live in **`~/.xcodon/settings.json`**. The web workbench's *Save defaults* button writes it. The CLI and the web server apply it at startup, after `.env`. Each source sets only keys that are still unset, so shell exports win, then `.env`, then `settings.json`. Every `XCODON_*` name below is also read as `OPENCODON_*`, except `XCODON_SYSTEM_CERTS` and `XCODON_ALLOW_NATIVE_WINDOWS`.
+At startup, xcodon loads **unset** keys from **`~/.xcodon/.env`**. Host-wide defaults (model, API key, base URL, extra env) also live in **`~/.xcodon/settings.json`**. The web workbench's *Save defaults* button writes it. The CLI and the web server apply it at startup, after `.env`. Each source sets only keys that are still unset, so shell exports win, then `.env`, then `settings.json`.
 
 | Variable | Purpose |
 |----------|---------|
@@ -68,7 +68,9 @@ tools:
     timeout_sec: 600
 
 harness_gate_enabled: true
+harness_gate_groups: [core, integrity]   # or: all
 harness_judge_enabled: true
+harness_judge_scope: all                 # or: graded
 plan_reasoning_effort: high
 ```
 
@@ -93,13 +95,15 @@ plan_reasoning_effort: high
 | `harness_validation_llm_model` | `null` | Validation model; default = `harness_solution_llm_model` then `model`. |
 | `harness_validation_agent_retry` | `true` | When validation fails after a step is marked complete (in-loop or post-turn rebuild), nudge the agent to redo that step with tools. |
 | `harness_validation_max_continuations` | `3` | Max agent continuations per user message on validation failure. Only used when `harness_gate_enabled: false`; with the gate on, the budget is `harness_gate_max_rounds + harness_judge_max_rounds`. |
-| `harness_gate_enabled` | `true` | Run the **deterministic step gate** (artifacts, declared checks, restrictions, plan-number bindings, Output consistency, sources, deliverables, claims) before any LLM judge. A red gate is reported to the agent as a table with no LLM call. |
+| `harness_gate_enabled` | `true` | Run the **deterministic step gate** before any LLM judge. A red gate is reported to the agent as a table with no LLM call. Which checks run is set by `harness_gate_groups` and `harness_rules.yaml` ([Harness rules](#harness-rules-harness-rules-yaml)). |
+| `harness_gate_groups` | `[core, integrity]` | Gate check groups that run: any of `core`, `integrity`, `plan_binding`, `tools`, or `all`. `plan_binding` and `tools` are off by default: across 40 benchmark runs the tool checks raised only false alarms and the plan-binding checks caught nothing. An unknown name is a config error. Single checks are switched in `harness_rules.yaml`. |
 | `harness_gate_max_rounds` | `3` | Agent rounds a step may spend clearing its gate before it is marked `fail_blocked`. |
 | `harness_gate_per_step` | `true` | In super mode, run the step gate as soon as a checklist step is announced done, and send a red step back into the live run instead of waiting for the run to end. A green step costs nothing. |
-| `harness_judge_enabled` | `true` | Run the **LLM judge** for `analysis` and `synthesis` steps whose gate is green. |
+| `harness_judge_enabled` | `true` | Run the **LLM judge** for `analysis` and `synthesis` steps whose gate is green. Single judge rules are switched in `harness_rules.yaml`. |
+| `harness_judge_scope` | `all` | Which steps the judge reviews. `all`: every analysis and synthesis step. `graded`: only the last step and steps whose Expected output names a file the task grades (every step when the task names none). `graded` makes fewer judge calls, but a step that builds a graded value in an intermediate file goes unjudged. |
 | `harness_judge_max_rounds` | `1` | Solution-LLM revision rounds after a judge `fail_fixable`. |
 | `harness_judge_mechanical_steps` | `false` | Also judge `mechanical` steps (acquire / inventory / upstream pipeline). |
-| `harness_final_review_enabled` | `true` | One **referee pass** over the graded deliverables before the run may stop; it can only append checklist steps for a missing piece of the investigation. |
+| `harness_final_review_enabled` | `true` | One **referee pass** over the graded deliverables before the run may stop; it can only append checklist steps for a missing piece of the investigation. In super mode it also adds one step, "Honest estimate of the task's score", when the task sets bars or says how it scores and at least half the model calls and an hour of job time are left. |
 | `harness_final_review_max_rounds` | `1` | Referee passes a session may spend. |
 | `skill_auto_apply` | `true` | `skill_apply_pending` runs a compose step in the same turn: one model call decides MERGE, REVISE or KEEP for the proposal in `skills/_pending/<name>.md`. xcodon validates the result and keeps the old file under `skills/<name>/.history/`. Set `false` to hold proposals in `skills/_pending/` for manual review. Does not affect skill loading. |
 | `skill_file_max_chars` | `20000` | Largest `skills/<name>/SKILL.md` the compose step may write. A merge result over this size is rejected and the skill stays unchanged. |
@@ -116,8 +120,9 @@ plan_reasoning_effort: high
 | `plan_context_digest_max_chars` | `8000` | Recent `outputs/plan_context_digest.md` in `/codon plan` (`0` = off). |
 | `plan_context_digest_file_max_chars` | `48000` | Trim oldest digest sections to cap file size. |
 | `plan_digest_substance_min_chars` | `400` | If digest file ≥ this, `/codon plan` uses shorter checkpoint tail. |
-| `reflection_enabled` | `true` | Post-turn reflection LLM pass. When the transcript shows several failures and then a fix, it writes a lesson entry to the project lesson log, or bumps *Seen* on a known lesson; otherwise it writes nothing. |
-| `reflection_skill_folder` | `reflections` | Project `memory/<folder>/` for the lesson log. `/codon wrap` folds it into host `~/.xcodon/memory/reflections`. |
+| `reflection_enabled` | `true` | Post-turn reflection LLM pass. When the turn shows a finding a later run could not work out again from its files (a strategy, a checked rule, a tool quirk or a fix that took several tries), it writes a lesson entry to the project lesson log, or bumps *Seen* on a known lesson; otherwise it writes nothing. |
+| `host_memory_enabled` | `true` | Read and dream host memory (`~/.xcodon/memory/`) for this project. `false` (use it for benchmark runs) drops the host memory index, page prefetch, host domain rules and the `/global-memory/` mount. `xcodon dream` and `/codon wrap` then refuse the project, and `/codon tidy` is off. See [Host memory](/agent#host-memory). |
+| `reflection_skill_folder` | `reflections` | Project `memory/<folder>/` for the lesson log. `/codon wrap` and `xcodon dream` fold it into host `~/.xcodon/memory/lessons.md`. |
 | `reflection_model` | `null` | Reflection model; default = `model`. |
 | `reflection_transcript_max_chars` | `24000` | Checkpoint transcript sent to reflection. |
 | `reflection_harness_tail_max_chars` | `12000` | Tail of harness sent to reflection (`0` = skip). |
@@ -141,6 +146,48 @@ plan_reasoning_effort: high
 | `mcp_tools_max` | `0` | Cap MCP tools exposed (`0` = no cap). |
 
 **Context compression** is handled by Deep Agents **SummarizationMiddleware** (automatic near context limits) plus TUI **`/compact`** — not separate `compaction_*` YAML keys. Summaries append to `outputs/plan_context_digest.md` via `XCodonCompactionHooksMiddleware`. See [Agent backend](/agent-backends#context-compression-replaces-native-compactionpy).
+
+## Harness rules (`harness_rules.yaml`)
+
+xcodon checks each finished step in two ways: the **gate** (fixed code checks, no model call) and the **judge** (a model that reviews the step's report). Every gate check and every judge rule has an id and can be switched on or off for one project.
+
+### Gate check groups
+
+`harness_gate_groups` in `agent.yaml` turns whole groups on.
+
+| Group | Default | Checks |
+|-------|---------|--------|
+| `core` | on | `declared_check` (the agent's own checks file passes and is not loosened), `artifact` (promised files exist), `deliverable` (graded write-ups keep their sections and are current), `quarantine` (no fabricated file re-created), `lineage` (outputs trace to inputs) |
+| `integrity` | on | `fabrication` (code draws or types values instead of reading data; graded files are scanned again at run end), `data_facts`, `visual_check`, `claim` (claims agree with the step's tables), `output_consistency` (one value per quantity) |
+| `plan_binding` | off | `restriction` (a stated subset is proven on the output), `expected_number` (plan numbers bound to their column), `expected_coverage`, `row_key` |
+| `tools` | off | `tool_ran`, `tool_unused`, `source_used`, `workload` |
+
+With `restriction` or `expected_number` off, the step rules no longer ask the agent for a restriction check or for plan-number bindings.
+
+### Switching single rules
+
+Put `harness_rules.yaml` in the project folder. A rule listed there uses that value. A gate check left out follows `harness_gate_groups`; a judge rule left out keeps its default (all judge rules are on by default).
+
+```yaml
+gate:
+  tool_ran: true          # on, though the tools group is off
+  restriction: false
+judge:
+  method-fidelity: false  # left out of the judge's prompt
+```
+
+`xcodon rules myproject` lists every gate check and judge rule, whether it is on, and why (`group tools`, `switch` or `default`). `xcodon rules myproject --write` writes `harness_rules.yaml` with every rule, its current state and a one-line description, ready to edit; it does not replace an existing file without `--force`.
+
+An unknown rule id, a value that is not `true` or `false`, or a file that does not parse is reported as a warning (by `xcodon rules` and in the run log) and never stops a run; the defaults stand. `harness_gate_enabled: false` or `harness_judge_enabled: false` still turns the whole gate or judge off.
+
+### Where the rules are defined
+
+Both lists ship with xcodon in `src/xcodon/agent/rules/`:
+
+- `gate_rules.yaml`: one entry per gate check, in the order they run (`id`, `group`, `category`, `summary`, and the `builder` function that makes its rows).
+- `judge_rules.yaml`: the judge's prompt, assembled from one entry per rule (`id`, `section`, `default`, `summary`, `text`).
+
+Each file's header explains its format. A new gate check is a builder function plus one entry; a new judge rule is one entry.
 
 ## `memory_hooks` (`MemoryHooksConfig`)
 
