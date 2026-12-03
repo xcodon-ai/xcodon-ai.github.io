@@ -72,9 +72,9 @@ flowchart TB
 | **Redundant-read short-circuits** | Reading the checklist state, the notebook or the plan back returns a pointer instead of the body, and a session-scoped read cache answers repeated single-file reads. |
 | **Repeat guard** | Identical `(tool, arguments)` calls beyond `same_tool_max_repeats` (default 5) are blocked in a turn; the block quotes what the latest identical call that ran returned. A call a guardrail deferred did not run, so it does not count as a repeat. After three blocks of one call the turn ends. In super mode a loop stop always starts a recovery turn with a message that names the call ("Loop stopped"), charged to `super_mode_max_continuations`. Before every model call, a run of identical call/result pairs is shown to the model as one pair with a count; the saved history is unchanged. |
 | **Script lint** | Agent-written analysis scripts are linted for swallowed exceptions and half-open-interval bugs; findings are attached as a note to the `coala_execute_*` call. |
-| **Reflection** | After a clean turn (no tool calls), optional LLM reflection (`reflection_enabled`) records a **lesson** in project `memory/reflections/SKILL.md` — only when the transcript shows repeated failures and then a working fix. Details: [Memory and lessons](#memory-and-lessons). |
+| **Reflection** | After a clean turn (no tool calls), optional LLM reflection (`reflection_enabled`) records a **lesson** in project `memory/reflections/SKILL.md`, only when the turn shows a finding a later run could not work out again from its files: a strategy that worked, a checked rule, a tool quirk or a fix that took several tries. Details: [Memory and lessons](#memory-and-lessons). |
 | **Memory hooks** | Deterministic `## Memory hook —` appends to `memory/hooks.md` on failed-looking tool output and after compaction (`memory_hooks` in YAML). No LLM call. |
-| **Wrap / tidy** | `/codon wrap` folds project lessons into host memory under `~/.xcodon/memory/` and merges session notes into the host memory skills. `/codon tidy` merges without session artifacts. |
+| **Host memory** | `~/.xcodon/memory/` holds short, linked pages shared by all projects. Runs only read it. **Dreaming** (`xcodon dream`, `/codon wrap`) checks the pages against finished projects and updates them; `/codon tidy` only reorganizes them. Details: [Memory and lessons](#memory-and-lessons). |
 | **CWL failures** | Terminal failures from CWL-backed MCP tools can append structured debug blocks to `outputs/cwl_failures.md` (`cwl_failure_reflection_enabled`); an auto-repair pass and a two-attempt retry policy run first. |
 
 **Execution approval** (default on) keeps only read-only tools available until the user unlocks execution. Exact phrases such as `run it`, `execute`, `approved`, `ok to run`, `go ahead` always unlock; soft words (`proceed`, `ok`, `go`, `yes`, `run`) unlock only when the previous assistant turn showed fenced commands. **Super mode** skips the gate.
@@ -100,7 +100,7 @@ Tabs: **Chat** (Ctrl+1), **Notebook** (Ctrl+2 — the append-only harness notebo
 | `/codon skill-import <name \| path> [--step N] [--remove]` (alias `/codon skill`) | Attach your own skill to one checklist step (default: the step in progress); its `SKILL.md` and `scripts/` list go into that step's prompt, with no LLM fit check. A path outside the project is copied into `skills/`. Bare: list your skills and what is attached. |
 | `/codon skill-gen [N …] [-m "prompt"] [--name NAME] [--force]` | Write a reusable skill to `skills/<name>/` (`SKILL.md` + `scripts/`) from the Solution and Output of steps N, a prompt, or both. Project paths and values become script arguments; scripts are syntax-checked, never run; nothing is attached. |
 | `/codon report [fast] [N]`, `/codon sync-harness` | Rebuild the report; rebuild the notebook from `state/deepagents.sqlite`. |
-| `/codon wrap`, `/codon tidy` | Merge durable notes and lessons into `~/.xcodon/memory/` (with / without session artifacts). |
+| `/codon wrap`, `/codon tidy` | Dream this project into host memory `~/.xcodon/memory/` (check the pages against its record, then tidy them); only tidy the pages. |
 | `/codon <agent>` | External CLI handoff (`gemini`, `gemini-cli`, `codex`, or a `handoff_cli_presets` key). |
 
 **Ctrl+Shift+C** cancels the current run. **Ctrl+Q** quits.
@@ -109,7 +109,7 @@ First launch without a checkpoint runs **onboarding**: subject (PDF, article URL
 
 **Plan review.** After planning, the TUI stops before step 1. Type a change (for example `merge steps 3 and 4`) or a question about the plan. One LLM call answers the question, or rewrites the whole plan and shows a short summary. A revision with no checklist steps, or a cut-off reply, is not saved. The previous plan is kept as `outputs/research_plan.prev.md`, and each step's **Tools:** and **Sources:** lines are declared again. Type `start` to begin step 1, `checklist` to show the checklist again, or `back` to rechoose the data mode. You can also edit the file by hand; `start` reads it from disk. A restarted TUI returns to the review if it was still open. The browser workbench offers the same edits in an **Edit the plan** chat box on the research session page. Headless runs do not stop.
 
-Plan generation (onboarding, `/codon plan`, own-data regeneration) injects bundled **scientific-basics** and host **`~/.xcodon/memory/domain-instructions`** into the planner system prompt and runs with **`plan_reasoning_effort`** (default `high`) on **`plan_model`** when set (otherwise the session model). The agent loop's own budget is `agent_reasoning_effort`, and the judge's is `validation_reasoning_effort`; both default to `high`. `null` sends no effort and leaves the provider's default. xcodon sends an effort only to models that LiteLLM lists with a reasoning mode. A common split is a fast `model` for the loop with a stronger `plan_model` and `harness_validation_llm_model` for planning and review. The TUI `/model` menu and the browser workbench's model picker (New project, Project settings) offer the same model list; any LiteLLM model id also works.
+Plan generation (onboarding, `/codon plan`, own-data regeneration) injects bundled **scientific-basics** and the host memory **domain pages** (`~/.xcodon/memory/`, kind `domain`) into the planner system prompt and runs with **`plan_reasoning_effort`** (default `high`) on **`plan_model`** when set (otherwise the session model). The agent loop's own budget is `agent_reasoning_effort`, and the judge's is `validation_reasoning_effort`; both default to `high`. `null` sends no effort and leaves the provider's default. xcodon sends an effort only to models that LiteLLM lists with a reasoning mode. A common split is a fast `model` for the loop with a stronger `plan_model` and `harness_validation_llm_model` for planning and review. The TUI `/model` menu and the browser workbench's model picker (New project, Project settings) offer the same model list; any LiteLLM model id also works.
 
 Each plan step carries two one-line fields that the gate checks later. **Tools:** names the software the step's Method runs, spelled as invoked, with alternatives written `a or b`, or `none`. **Sources:** names the network hosts the step downloads from, or `none`. The planner writes them, and a pass on the final plan fills or corrects them. The plan's Paper digest ends with a numbered **Main conclusions** list; without paper text the planner marks them unknown rather than inventing them.
 
@@ -204,13 +204,58 @@ xcodon snapshots `workspace/` and `outputs/` before and after each execution. A 
 
 **Lessons.** Reflection lessons use one format in the project log and in host memory: a `## Lesson L-xxxxxx — <title>` heading, then **Applies when**, **Lesson**, **What failed**, up to five **Evidence** lines (date · project · quote), and **Seen** · **Synced** · **Last confirmed**. Code owns the ID, the counts and the dates; the model writes only the text.
 
-**Reflection** runs after a clean turn and on `/reflect`. The model replies `NEW` for a new lesson, or `SEEN <id>` when a known lesson recurred, which adds evidence and raises its Seen count. An unknown ID or a missing field writes nothing. Lessons go to `memory/<reflection_skill_folder>/SKILL.md` in the project (default folder `reflections`).
+**Reflection** runs after a clean turn and on `/reflect`. It records a finding only when a later run could not work out again from its own files: a strategy that worked, a checked rule, a tool or environment quirk, or a fix that took several tries. The model replies `NEW` for a new lesson, or `SEEN <id>` when a known lesson recurred, which adds evidence and raises its Seen count. An unknown ID or a missing field writes nothing. Lessons go to `memory/<reflection_skill_folder>/SKILL.md` in the project (default folder `reflections`).
 
 **Memory hooks** append to `memory/hooks.md`, a plain log rather than a skill. `memory_hooks.target_folder` is no longer used.
 
-**`/codon wrap`** first adds each project lesson's new sightings (Seen minus Synced) to host `~/.xcodon/memory/reflections/SKILL.md` by ID, so a repeat wrap adds nothing. The model then merges near-duplicate lessons; code rejects invented IDs. Wrap also reads the plan, report, notebook tail, project memory and hooks log, and rewrites each host memory skill. The previous file is kept as `SKILL.md.prev`.
+### Host memory
 
-**Prefetch.** When library skill prefetch loads host memory, it shows the lessons that mention the library, most-confirmed first.
+Host memory lives in `~/.xcodon/memory/` (`XCODON_GLOBAL_MEMORY_ROOT` moves it). All projects on the machine share it. It holds:
+
+| File | What it is |
+|------|------------|
+| `<slug>.md` | One page per topic. Its frontmatter gives `name`, `description`, `kind` and `updated`. |
+| `lessons.md` | The host lesson log, in the lesson format above. |
+| `_index.md` | One line per page, grouped by kind. Code builds it; never edit it by hand. |
+| `.dream/` | `log.md` (every edit applied or dropped), `state.json` (last dream date per project), `history/` (the pages before each of the last 10 dreams), `legacy/` (the old folders after migration). |
+
+A page has one of three kinds:
+
+- **habit**: how to work, for any project.
+- **domain**: rules for a scientific field or a tool stack.
+- **resource**: links, accessions and documentation pointers.
+
+Each fact on a page is one line. Code ends the line with its source, for example `— (scrnaseq, 2026-10-02)`. A later project that confirms it adds `; confirmed <date>`. A correction keeps the old text: `was <old> until <date>, per <project>`. When two projects disagree and neither clearly wins, both stay, and the second is a `CONFLICT:` line.
+
+**Runs only read host memory.** A run sees it in four ways:
+
+- The first 4,000 characters of `_index.md` are in the system prompt of plan-mode runs and chat. The index starts with a warning: memory can lag, so read a page before you rely on it and re-check facts that matter.
+- The pages are mounted read-only at `/global-memory/<slug>.md`.
+- Library prefetch shows matching parts of the pages before a script that imports a library: habit pages, the sections of domain and resource pages that name the library, and the host lessons that mention it, most-confirmed first.
+- Planning and each checklist step get the domain pages as host domain rules.
+
+The agent never writes host memory. It writes a finding it wants to keep, with how it confirmed it, to `memory/notes.md` in the project.
+
+### Dreaming
+
+A **dream** is the only thing that writes host memory. Run it after a project is finished:
+
+```bash
+xcodon dream myproject otherproject
+xcodon dream myproject --dry-run
+```
+
+For each named project, the dream reads the project's record: the head of the plan and report, the tail of the notebook, the project lesson log, `memory/notes.md` and `memory/hooks.md`. One model call reads that record beside the pages that fit it. The model replies with edits: confirm, correct or add a fact line, mark a conflict, or start a new page. It may not record data values, task answers, results or secrets. After all projects, one more call reorganizes the pages: it merges two pages on the same topic, renames a page, rewrites a description or changes a kind.
+
+Code checks every edit before it applies it. An edit that names a missing page, or a line that is not on the page, is dropped and logged. A reply that is not valid JSON, or whose edits are all dropped, gets one retry with the reason. A second failure, or a failed model call, skips that project. A merge moves every line, so no fact is lost. Before it writes, the dream saves the old pages under `.dream/history/`. It then rewrites `_index.md`, adds the project's new lesson sightings to `lessons.md` by ID (code only, so a repeat dream adds nothing) and appends what it did to `.dream/log.md`.
+
+All calls use the first named project's model; there is no second model. The command prints counts per project (added, confirmed, corrected, conflicts, dropped) and exits with code 1 when a project was skipped. `--dry-run` makes the same calls, prints the edits and writes nothing.
+
+In the UI, **`/codon wrap`** dreams the current project, and **`/codon tidy`** runs only the reorganize call.
+
+A project with `host_memory_enabled: false` in `agent.yaml` (use it for benchmark runs) does not read host memory: no index in the prompt, no page prefetch, no host domain rules and no `/global-memory/` mount. `xcodon dream` and `/codon wrap` refuse it, and `/codon tidy` is off in it. When every named project is refused or skipped, the dream changes no page.
+
+**Upgrading from the old layout.** Older versions kept host memory in four folders: `behavioral-patterns/`, `domain-instructions/`, `resources/` and `reflections/`, each with a `SKILL.md`. The first time a run or a dream opens the store, xcodon turns the first three into pages of kind habit, domain and resource, moves the reflections log to `lessons.md`, and moves the old folders to `.dream/legacy/`. A dry run does not migrate.
 
 **Skill compose.** When `skill_auto_apply` is true (default), `skill_apply_pending` makes one model call that decides **MERGE**, **REVISE** or **KEEP** for the proposal in `skills/_pending/<name>.md`. Code checks the frontmatter, the size (`skill_file_max_chars`) and truncation, and retries once. If the result still fails, the skill stays as it was and the proposal stays pending. Each decision is a line in `skills/<name>/.history/decisions.md`, and the last 10 versions are kept there.
 
@@ -289,6 +334,23 @@ The planning call still gets both research skills in full.
 
 A validated pipeline can be packaged as a **webapp**: `workspace/webapps/<name>/manifest.json` declares typed inputs, outputs and the command; the browser workbench renders a form with a **Run** button and `xcodon webapp run NAME -p ID [--set id=value]` runs the same path from the host CLI, honouring `tools.coala_runtime_container_engine`. Outputs land under `outputs/webapps/<name>/`.
 
+**Required, optional, and per-mode inputs.** Every input sets `"required": true` or `false`, and the form badges it **Required** or **Optional**. When one `select` input picks the analysis mode, an input that only some modes use lists them in `active_when`:
+
+```json
+{"id": "analysis_mode", "type": "select", "label": "Analysis", "required": true,
+ "default": "splicing", "options": ["splicing", "expression_eqtl", "chromatin_tf"]},
+{"id": "target_gene", "type": "string", "label": "Target gene", "required": true,
+ "active_when": {"analysis_mode": ["expression_eqtl"]}}
+```
+
+In the other modes, the form greys the input out and marks it **Not used**. `required` applies only while the input is in use. A blank optional input, or one the chosen mode does not use, is left out of the run. In a shell command, its <code v-pre>{{id}}</code> is removed together with the `--flag` before it, and it is absent from `inputs.json`. The script treats a missing flag as "not given", so placeholder values such as `"none"` are not needed.
+
+The form gets this behaviour from the host's helper script, `/webapps-vendor/xcodon-form.js`, which `input.html` loads. Validation flags an input without an explicit `required`, a label that says "(Optional)" or "(Required)", and a form that does not load the helper.
+
+**Secret inputs.** An API key, token or password is declared with `"secret": true` and, optionally, `"env"`, the environment variable the script reads (for example `ALPHAGENOME_API_KEY`). The form shows it as a password field. A shell run gets the value as that environment variable, never on the command line; a blank field keeps the host's own value of the variable. A container run reads it from `inputs.json`, which the host clears after the run. The run log masks it. A secret has no default, and validation flags a key typed into the app's code or a key-like input not marked secret.
+
+**A real run, not results retrieval.** Every Run must call the method the app is about (the library, model API, tool or workflow the session used) on the form's inputs. Validation fails an app that installs a package no script imports, draws values at random, or returns typed-in or earlier results. With the validation model on, it also reviews the run scripts next to the session code that already ran the same method, and fails an app that does not follow that code. When the method cannot run (no key, no network, no tool), the Run must stop with an error instead of falling back to stored results.
+
 ## Project layout
 
 Paths are relative to the **project root** unless noted.
@@ -325,11 +387,11 @@ Paths are relative to the **project root** unless noted.
 | `state/validation_overrides.json`, `state/skill_finder.json` | Validation overrides (`codon validate ignore`) and skill-discovery decisions. |
 | `state/archive/` | Archived sessions after `/new`. |
 | `handoff/prompt.md` | Prompt handed to an external CLI agent via `/codon <agent>`. |
-| `memory/<reflection_skill_folder>/SKILL.md`, `memory/hooks.md` | Project lessons from reflection (default folder `reflections`); the memory-hooks log. |
+| `memory/<reflection_skill_folder>/SKILL.md`, `memory/hooks.md`, `memory/notes.md` | Project lessons from reflection (default folder `reflections`); the memory-hooks log; findings the agent keeps for the next dream. |
 | `skills/`, `skills/_pending/` | Project skills (`SKILL.md` trees); proposals awaiting the compose step, or review when `skill_auto_apply: false`. |
 | `skills/<name>/.history/` | Compose decisions (`decisions.md`) and the last 10 replaced versions. |
 | `~/.xcodon/.env`, `~/.xcodon/settings.json` | Host-wide API keys and model/env defaults. |
-| `~/.xcodon/memory/<folder>/SKILL.md` | Host global memory (reflections, domain-instructions, …); `SKILL.md.prev` is the copy before the last wrap or tidy. |
+| `~/.xcodon/memory/` | Host memory: `<slug>.md` pages, `lessons.md`, `_index.md`, and the dream's `.dream/` folder ([Host memory](#host-memory)). |
 | `~/.xcodon/cache/skills/` | 24 h cache of skill directories fetched from skills.sh. |
 
 ## How MCP configuration is merged

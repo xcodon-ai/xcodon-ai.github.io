@@ -100,6 +100,8 @@ In the web UI, the model picker on the new-project page and in **Project setting
 | Mark a step done or not done | `xcodon codon done -p myproject --step N` / `codon pending` |
 | Rebuild the report | in the UI: `/codon report` |
 | Start the project over from onboarding | `xcodon run myproject --reinit` |
+| Update host memory from finished projects | `xcodon dream myproject otherproject` ([Dreaming](/agent#dreaming)) |
+| See or switch the checks run on each step | `xcodon rules myproject` ([Harness rules](/configuration#harness-rules-harness-rules-yaml)) |
 
 Inside the UI, type `/help` for the full list of slash commands.
 
@@ -128,7 +130,7 @@ To run a project again from a clean start, add `--fresh`. It moves the previous 
 | `outputs/<project>_notebook.md` | Everything the agent did, in order. |
 | `outputs/<project>_report.md` | The readable report built from the notebook. |
 | `workspace/` | Scripts and intermediate files the agent writes. |
-| `skills/`, `memory/` | Notes the agent keeps for itself. |
+| `skills/`, `memory/` | Notes the agent keeps for itself. `xcodon dream` reads `memory/` into host memory. |
 | `state/` | Session and checkpoint state. Leave it alone. |
 
 ## Shrink a large state file
