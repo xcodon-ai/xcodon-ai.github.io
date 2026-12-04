@@ -1,8 +1,10 @@
 # Agent architecture and tools
 
-How the xcodon agent loop fits together, what tools exist, how planning discovers domain skills, and how **Coala** (MCP toolsets + **coala-runtime**) plugs in.
+How the xcodon agent loop fits together, what tools exist, how planning discovers domain skills, and how **Coala** (Model Context Protocol (MCP) toolsets + **coala-runtime**) plugs in.
 
 ## High-level flow
+
+A project runs in one of two modes. **Plan mode** drafts a stepped plan (`outputs/research_plan.md`) and works through its checklist, and the [step validation](#step-validation) reviews each step. **Direct mode** drafts no plan: one conversation does the task, then fresh conversations review it ([Direct mode](#direct-mode)). Both modes use the same agent loop and tools.
 
 A **single agent loop** handles each user turn. Tool calls run with **cwd = project root**; each LLM round's tool output is capped by a **round tool-output budget** (`llm_round_tool_output_max_chars`, `llm_round_max_tool_calls`) and per-tool clipping (`checkpoint_tool_content_max_chars`); state is written back to the **checkpoint**, the LangGraph thread (`state/deepagents.sqlite`), the **harness** notebook, checklist progress, the **provenance ledger**, and the gate tables under `state/` — a zone the agent itself may not write. When the thread grows large, Deep Agents **SummarizationMiddleware** compacts older turns (automatic near context limits or on demand via **`/compact`**); summaries also feed **`outputs/plan_context_digest.md`**.
 
@@ -59,6 +61,7 @@ flowchart TB
 
 | Area | Behavior |
 |------|----------|
+| **Direct mode** | No plan: one conversation does the task, fresh conversations review each condition the task names, and code checks the files. Default for your own plan or typed task in the TUI and web UI. Details: [Direct mode](#direct-mode). |
 | **Super mode** | `xcodon run --super` or `super_mode: true`: disables execution approval and human-in-the-loop pauses; autonomous checklist pacing with continuation nudges (`super_mode_max_continuations`). |
 | **Harness** | Append-only `outputs/<project_id>_notebook.md` (legacy `harness_notebook.md` is migrated automatically); `outputs/<project_id>_report.md` is derived for the Report tab (optional LLM pass per step via `harness_solution_llm`). Rebuild with `/codon report` (`fast` = heuristics only). |
 | **Gate → judge → referee** | Each completed step first passes a **deterministic gate** whose pass/fail table is persisted under `state/gate/` and shown to the agent with no LLM call. Green `analysis`/`synthesis` steps then go to the **LLM judge**; a `fail_fixable` verdict triggers a solution-LLM revision, a red gate an agent retry. Before a run may stop, one **referee review** reads the graded deliverables and can only append checklist steps for a missing piece. Switches: `harness_gate_enabled`, `harness_judge_enabled`, `harness_final_review_enabled` and their `*_max_rounds` ([Configuration](/configuration)). Details: [Step validation](#step-validation). |
@@ -101,30 +104,34 @@ Tabs: **Chat** (Ctrl+1), **Notebook** (Ctrl+2 — the append-only harness notebo
 | `/codon skill-gen [N …] [-m "prompt"] [--name NAME] [--force]` | Write a reusable skill to `skills/<name>/` (`SKILL.md` + `scripts/`) from the Solution and Output of steps N, a prompt, or both. Project paths and values become script arguments; scripts are syntax-checked, never run; nothing is attached. |
 | `/codon report [fast] [N]`, `/codon sync-harness` | Rebuild the report; rebuild the notebook from `state/deepagents.sqlite`. |
 | `/codon wrap`, `/codon tidy` | Dream this project into host memory `~/.xcodon/memory/` (check the pages against its record, then tidy them); only tidy the pages. |
-| `/codon <agent>` | External CLI handoff (`gemini`, `gemini-cli`, `codex`, or a `handoff_cli_presets` key). |
+| `/codon <agent>` | External agent handoff (`gemini`, `gemini-cli`, `codex`, `antigravity` / `agy`, or a `handoff_cli_presets` key); see [External CLI handoff](#external-cli-handoff). |
 
 **Ctrl+Shift+C** cancels the current run. **Ctrl+Q** quits.
 
-First launch without a checkpoint runs **onboarding**: subject (PDF, article URL, your own plan markdown, a research template, or a software project URL — the last two write `inputs/research_template.md` or `inputs/software_project_*`) → data source (`paper` vs `own-data`) → **skill choice** → `outputs/research_plan.md` → **plan review**. PDFs are copied to `inputs/` and converted to **`<stem>.md`** plus optional **`<stem>_figures/`** (one PNG per figure) and **`<stem>_tables/`** (CSV). Article URLs write **`article_page.md`** with the same figure/table folders. **Headless onboarding** (no TUI) uses `xcodon run --super` with `--subject-kind`, `--subject`, and `--reproduction-mode` — see [Guide](/guide#running-unattended). With checkpoint messages, the session replays from the checkpoint tail.
+First launch without a checkpoint runs **onboarding**: subject (PDF, article URL, your own plan markdown, a research template, or a software project URL — the last two write `inputs/research_template.md` or `inputs/software_project_*`) → data source (`paper` vs `own-data`) → **skill choice** → `outputs/research_plan.md` → **plan review**. That is the plan-mode path. Your own plan or typed task runs in [direct mode](#direct-mode) by default: subject → **skill choice** → type `start`, or `plan` to switch to plan mode. PDFs are copied to `inputs/` and converted to **`<stem>.md`** plus optional **`<stem>_figures/`** (one PNG per figure) and **`<stem>_tables/`** (CSV). Article URLs write **`article_page.md`** with the same figure/table folders. **Headless onboarding** (no TUI) uses `xcodon run --super` with `--subject-kind`, `--subject`, and `--reproduction-mode` — see [Guide](/guide#running-unattended). With checkpoint messages, the session replays from the checkpoint tail.
 
 **Plan review.** After planning, the TUI stops before step 1. Type a change (for example `merge steps 3 and 4`) or a question about the plan. One LLM call answers the question, or rewrites the whole plan and shows a short summary. A revision with no checklist steps, or a cut-off reply, is not saved. The previous plan is kept as `outputs/research_plan.prev.md`, and each step's **Tools:** and **Sources:** lines are declared again. Type `start` to begin step 1, `checklist` to show the checklist again, or `back` to rechoose the data mode. You can also edit the file by hand; `start` reads it from disk. A restarted TUI returns to the review if it was still open. The browser workbench offers the same edits in an **Edit the plan** chat box on the research session page. Headless runs do not stop.
 
-Plan generation (onboarding, `/codon plan`, own-data regeneration) injects bundled **scientific-basics** and the host memory **domain pages** (`~/.xcodon/memory/`, kind `domain`) into the planner system prompt and runs with **`plan_reasoning_effort`** (default `high`) on **`plan_model`** when set (otherwise the session model). The agent loop's own budget is `agent_reasoning_effort`, and the judge's is `validation_reasoning_effort`; both default to `high`. `null` sends no effort and leaves the provider's default. xcodon sends an effort only to models that LiteLLM lists with a reasoning mode. A common split is a fast `model` for the loop with a stronger `plan_model` and `harness_validation_llm_model` for planning and review. The TUI `/model` menu and the browser workbench's model picker (New project, Project settings) offer the same model list; any LiteLLM model id also works.
+**Plan style.** `plan_style` sets what a plan fixes. With the default `goal`, a step states its goal, its expected result and what the sources name. For each analysis the sources leave open, a `Standard practice` line names the field's default method, and the **Tools:** line names one package for it. The step chooses every number and setting after it looks at the data. With `method`, each step carries its full method, with parameters and cut-offs, before any code runs. The planner of a goal plan gets the method tables of the bundled **analysis-method-selection** skill. The planner of a method plan gets bundled **scientific-basics** and the host memory **domain pages** (`~/.xcodon/memory/`, kind `domain`) instead.
 
-Each plan step carries two one-line fields that the gate checks later. **Tools:** names the software the step's Method runs, spelled as invoked, with alternatives written `a or b`, or `none`. **Sources:** names the network hosts the step downloads from, or `none`. The planner writes them, and a pass on the final plan fills or corrects them. The plan's Paper digest ends with a numbered **Main conclusions** list; without paper text the planner marks them unknown rather than inventing them.
+Plan generation runs with **`plan_reasoning_effort`** (default `high`) on **`plan_model`** when set (otherwise the session model). The agent loop's own budget is `agent_reasoning_effort`, and the judge's is `validation_reasoning_effort`; both default to `high`. `null` sends no effort and leaves the provider's default. xcodon sends an effort only to models that LiteLLM lists with a reasoning mode. A common split is a fast `model` for the loop with a stronger `plan_model` and `harness_validation_llm_model` for planning and review. The TUI `/model` menu and the browser workbench's model picker (New project, Project settings) offer the same model list; any LiteLLM model id also works.
+
+Each plan step carries two one-line fields that the gate's `tools` checks read (off by default; see [Gate](#gate)). **Tools:** names the software the step runs, spelled as invoked, or `none`. A goal plan names one package per method; a method plan may write alternatives as `a or b`. **Sources:** names the network hosts the step downloads from, or `none`. The planner writes them. For a method plan, a pass on the final plan fills or corrects them. The plan's Paper digest ends with a numbered **Main conclusions** list; without paper text the planner marks them unknown rather than inventing them.
 
 ## Command line
 
 ```bash
-xcodon init myproject [--base DIR] [--model|-M MODEL] [--max-steps N] [--container-engine ENGINE] [--runtime-r-image IMAGE] [--runtime-python-image IMAGE]
+xcodon init myproject [--base DIR] [--model|-M MODEL] [--max-steps N] [--container-engine ENGINE] [--runtime-r-image IMAGE] [--runtime-python-image IMAGE] [--run-mode auto|plan|direct]
 xcodon run myproject [-m "…"] [--super] [--preset paper|reproduce|strategy] [--resume|--fresh|--reinit]
 xcodon serve|onboard [--host 127.0.0.1] [--port PORT] [--base DIR] [--frontend-dist DIR]   # onboard: --rebuild --skip-build --no-open
 xcodon list [--base DIR] [--json]
 xcodon import PATH
 xcodon webapp run NAME -p ID [--set id=value]
+xcodon rules PROJECT [--write [--force]]   # gate checks and judge rules, and whether each is on
+xcodon dream PROJECT… [--dry-run]          # update host memory from finished projects
 ```
 
-Default project folder is `./<project_id>/` relative to the current directory; `--base DIR` (on `init`, `run`, `serve`, `onboard`, `list`, `codon`) uses another parent. The TUI continues from `state/checkpoint.json` when it exists; `--fresh` starts a new run instead, and one-shot `run -m` also takes `--resume` to force it. Without `--port`, `serve` and `onboard` use the first free port from 8420 up and say so; a busy port named with `--port` stops the command. Release wheels ship the built web UI under `xcodon/web/static/`; `XCODON_WEB_DIST` points at an alternative dist directory.
+Default project folder is `./<project_id>/` relative to the current directory; `--base DIR` (on `init`, `run`, `serve`, `onboard`, `list`, `codon`, `rules`, `dream`) uses another parent. The TUI continues from `state/checkpoint.json` when it exists; `--fresh` starts a new run instead, and one-shot `run -m` also takes `--resume` to force it. Without `--port`, `serve` and `onboard` use the first free port from 8420 up and say so; a busy port named with `--port` stops the command. Release wheels ship the built web UI under `xcodon/web/static/`; `XCODON_WEB_DIST` points at an alternative dist directory.
 
 **Fresh and reinit.** `--fresh` starts a new run, in the TUI as well as one-shot and headless runs. It moves the previous run's conversation, notebook and report, checklist progress, blocked steps, validation rounds, gate state and graded files out of the project, to a sibling `<project>.pre-fresh-<UTC>/` folder. Workspace files, the plan and the provenance ledger stay; the per-step tool and source checks then count only this run's commands. `--reinit` implies `--fresh` and starts the project over: it moves `workspace/`, `outputs/`, `state/`, `skills/`, `.agents/`, `handoff/` and `memory/` to a sibling `<project>.pre-reinit-<UTC>/` folder. It keeps `inputs/`, `agent.yaml` and the MCP config. Both refuse while a run of the project is live. Nothing is deleted.
 
@@ -146,25 +153,64 @@ xcodon codon skill-import -p ID NAME [--step N] [--remove]   # alias: codon skil
 xcodon codon skill-gen -p ID [N …] [-m PROMPT] [--name NAME] [--force]
 ```
 
+## Direct mode
+
+Direct mode runs a task with no plan and no checklist. One conversation goes from the first look at the data to the final files. Fresh conversations then review the result, and code checks the files. The gate, judge and referee of plan mode do not run.
+
+**When it is used.**
+
+- In the TUI and the browser workbench, your own plan or typed task runs in direct mode by default. You can pick plan mode instead at the setup step.
+- A paper, a research template or a software project always runs in plan mode.
+- `run_mode` in `agent.yaml` sets the default: `auto` (default) and `direct` work as above; `plan` runs every subject in plan mode. Setup writes the result to `direct_mode`.
+- Headless runs read only `direct_mode`. Set it with `xcodon init myproject --run-mode direct` or `direct_mode: true`. The task comes from `--subject` (with `--super --subject-kind own-plan`) or from `-m "…"`.
+
+**How a run goes.**
+
+1. **Work turn.** One conversation does the task, in at most `direct_mode_steps` model calls (default 150). When a deliverable the task names is missing, the run sends it back to finish, at most twice.
+2. **Reviews.** One model call lists the conditions the task names. A condition is a state a unit of the data can be in, such as a faulty sample. Each condition gets its own fresh conversation. It searches for that condition, compares what it finds with the deliverables and fixes them. A last review checks units with two conditions, and the files. A task that names no condition gets no review. `direct_mode_check_steps: 0` turns every review off.
+3. **Hard-fact checks.** Code checks that each deliverable the task names exists and can be read. It also checks that identifiers in a deliverable come from the inputs. A failure goes back to the work conversation, at most `direct_mode_fix_rounds` times (default 2).
+
+`state/direct_mode.json` keeps the stage, so a stopped run resumes where it was. At the end, a one-step `outputs/research_plan.md` records the run, so the project opens in the TUI like any other. A headless plan-mode run gets the same reviews once its checklist is complete (`plan_review`, default `true`). This needs a task text that names a condition, and one recorded script that writes the task's files.
+
+**What the agent gets.**
+
+- A short system prompt and three tools: `coala_execute_python`, `coala_execute_r` and `run_shell`. Each script's plain output is the tool result, with no per-round digest.
+- Tool search (`direct_mode_tool_search`, default on). The run lists the task's methods and searches the Coala index for a packaged tool for each. It also gets `coala_search` and `coala_invoke`.
+- Method rules (`direct_mode_method_rules`, default on). The first message carries, after the task, the method rules of the bundled skills `scientific-basics` and `analysis-method-selection`.
+- Domain skills (`direct_mode_domain_skills`, default on). These are the skills you chose on the setup page's skills step, or else a [skills.sh lookup](#skill-discovery-skills-sh) on the task text. The first message lists them as files to read, beside the matching host memory domain pages.
+
+**Turns on an ACP agent** (after v0.6.1). ACP is the Agent Client Protocol, which lets a program drive a coding agent. Set `direct_mode_agent` to a `/codon` handoff preset with `protocol: acp`, such as the built-in `antigravity` (it runs `agy acp`). A model id `acp/<preset>` does the same; the web model picker offers Antigravity this way. Every turn and side call then goes to that agent instead of xcodon's own loop. No LiteLLM model or key is needed. Sign in to the agent once in a terminal first (Antigravity: run `agy`).
+
+- The agent works in the project root with its own shell and file tools. It also gets xcodon's script and tool-search tools as an MCP server, unless the preset sets `xcodon_tools: false`.
+- It gets only the skills chosen on the setup page; the automatic lookup is skipped.
+- An agent cannot be held to a number of model calls. Each turn gets a time limit instead: `direct_mode_agent_sec_per_step` (default 60 s) for each call the turn would have had. The turn also stops at the first tool call past its budget.
+- `direct_mode_reviews` sets the reviews: `each` (one per condition, then the last review), `one` (the last review only) or `auto` (default: `one` for an ACP agent, `each` for xcodon's own loop).
+- Each turn goes to the project notebook and to `state/acp_turns.md`. `outputs/run_manifest.json` lists the turns, with no token counts.
+- An ACP agent runs only in direct mode. A paper, template or software project needs a LiteLLM model.
+
+Every field and its default: [Configuration](/configuration) and the [config reference](/config-reference). Internals: [Agent backend](/agent-backends#direct-mode-and-acp-agents).
+
 ## Step validation
 
-The agent closes each step with `Checklist step N is complete.` and a `Results:` block right after it. The block has one bullet per item the step's **Expected output** names: its value, or the file and column that holds it. The report copies this list into the step's Output word for word.
+Step validation applies to plan mode; [direct mode](#direct-mode) has its own reviews. The agent closes each step with `Checklist step N is complete.` and a `Results:` block right after it. The block has one bullet per item the step's **Expected output** names: its value, or the file and column that holds it. The report copies this list into the step's Output word for word.
 
 ### Gate
 
-The gate is deterministic: the same files on disk give the same rows. Each row is `pass`, `fail`, `skip` or `unbound`, with a one-line fix. Besides artifacts, declared checks, restrictions, plan numbers, Output consistency, claims and deliverables, the gate checks:
+The gate is deterministic: the same files on disk give the same rows. Each row is `pass`, `fail`, `skip` or `unbound`, with a one-line fix. Each check family belongs to a group. Only the `core` and `integrity` groups run by default; `harness_gate_groups` turns on `plan_binding` and `tools`, and a project's `harness_rules.yaml` switches single checks ([Harness rules](/configuration#harness-rules-harness-rules-yaml)). `xcodon rules PROJECT` lists every check and whether it is on. Besides artifacts, declared checks, restrictions, plan numbers, Output consistency, claims and deliverables, the gate checks:
 
-| Family | Checks |
-|--------|--------|
-| `row_key` | An output's row keys have the format of the task's example identifiers (for example, no version suffix when the examples have none). |
-| `tool_ran` | Every tool on the step's **Tools:** line ran successfully in that step. The line is frozen at the gate's first look, so a tool dropped later is still owed. A probe (`which`, `--version`, `--help`) is not a run. A subcommand the Method names (`cellranger-arc count`) must itself run. |
-| `source_used` | Each host on the step's **Sources:** line was reached by a run of the step. |
-| `lineage` | Each data file the step's Output declares traces back to input data or a download. A file the agent typed is not a result. |
-| `workload` | The share of the named data that reached an output is plausible, unless the plan says it subsamples. |
-| `fabrication` | Code the step ran draws random or hashed values for a result file. Seeds are excepted. |
-| `visual_check` | A step that claims a visual check of a figure opened the current version of that figure. Only models that take image input get this row; the system prompt tells them to open the figures a conclusion rests on. |
-| `expected_coverage` | Each identifier the Expected output names appears in the step's report or in the files it names. A missing item is a reporting gap unless it is a result the step owed. |
-| `quarantine` | The step re-created a file quarantined as fabricated. |
+| Family | Group | Checks |
+|--------|-------|--------|
+| `row_key` | `plan_binding` | An output's row keys have the format of the task's example identifiers (for example, no version suffix when the examples have none). |
+| `tool_ran` | `tools` | Every tool on the step's **Tools:** line ran successfully in that step. The line is frozen at the gate's first look, so a tool dropped later is still owed. A probe (`which`, `--version`, `--help`) is not a run. A subcommand the Method names (`cellranger-arc count`) must itself run. |
+| `source_used` | `tools` | Each host on the step's **Sources:** line was reached by a run of the step. |
+| `lineage` | `core` | Each data file the step's Output declares traces back to input data or a download. A file the agent typed is not a result. |
+| `workload` | `tools` | The share of the named data that reached an output is plausible, unless the plan says it subsamples. |
+| `fabrication` | `integrity` | Code the step ran draws random or hashed values for a result file. Seeds are excepted. |
+| `id_values` | `integrity` | An identifier column in a deliverable table holds only values, and pairs, that the input tables hold. |
+| `method_test` | `core` | Each method module in `workspace/methods/` has a planted-truth test that passes, and that fails against a stand-in returning its input. |
+| `visual_check` | `integrity` | A step that claims a visual check of a figure opened the current version of that figure. Only models that take image input get this row; the system prompt tells them to open the figures a conclusion rests on. |
+| `expected_coverage` | `plan_binding` | Each identifier the Expected output names appears in the step's report or in the files it names. A missing item is a reporting gap unless it is a result the step owed. |
+| `quarantine` | `core` | The step re-created a file quarantined as fabricated. |
 
 `tool_ran`, `source_used`, `lineage`, `workload` and `fabrication` read the [provenance](#provenance) ledger. They are evidence, not verdicts. A step red only on them still goes to the judge, which decides. A `fabrication` hit is a lead: the judge's verdict stands, a pass included. A missing file under `inputs/` never fails a step, because a step cannot create inputs.
 
@@ -280,7 +326,7 @@ Configuration: `tools.skill_finder_enabled`, `skill_finder_timeout_sec`, `skill_
 
 Zone-scoped path tools: **`read_workspace_file`**, **`write_workspace_file`**, **`read_inputs_file`**, **`read_outputs_file`**, **`list_project`**, **`list_workspace`**, **`import_project_data`**, **`resolve_pdf_path`**. Separately, the Deep Agents backend supplies `read_file` / `write_file` / `edit_file` / `ls` / `glob` / `write_todos` over the project root plus `/global-memory/` (→ `~/.xcodon/memory/`) and `/tmp/`.
 
-- **`run_shell`**: enabled by default (`tools.allow_shell`; set false to remove it). With **`shell_block_outside_project`** (default `true`), commands that scan or read outside the project home (except allowed paths like `/tmp`, and read-only `inputs/` symlinks to external datasets) are rejected. Also refused: host `python`/`R` interpreters (use `coala_execute_*`), host `docker`/`podman`, writes under `state/` or through external `inputs/` symlinks, large `cat` of `inputs/` files (`shell_refuse_inputs_read_bytes`), `head -n` beyond `shell_head_max_lines`, and dot-path listings (`.git`, `.env`, `.agents/`). Each job runs under a memory ceiling (`shell_job_memory_max`, default 80% of RAM) in a systemd user scope, so a runaway is killed inside its own cgroup rather than taking the machine down; run **one sample at a time** and use the tool's own `--threads` option instead of one process per sample. **Long commands are waited for**, not killed: past `shell_timeout_sec` a command becomes a long job with a watcher (`state/jobs/<id>/watch.log`), detached children are waited for, a job whose CPU, output and writes all stop growing for `shell_job_stall_sec` is killed, and `shell_job_max_sec` (4 h) is the cap. The stall check samples only the job's own process group, so a quiet submission client (`srun`, `sbatch --wait`, `ssh host cmd`) looks idle — set `shell_job_stall_sec: 0` on HPC or remote hosts. `sleep` is refused — the harness owns the wait. Running `xcodon` itself from the shell is refused too. Inside a Slurm job, long shell jobs and MCP calls wait at least as long as the job has left, minus 10 minutes, so xcodon does not cut off a run the job still has time for. Output is capped at `shell_output_max_chars`.
+- **`run_shell`**: enabled by default (`tools.allow_shell`; set false to remove it). With **`shell_block_outside_project`** (default `true`), commands that scan or read outside the project home (except allowed paths like `/tmp`, and read-only `inputs/` symlinks to external datasets) are rejected. Also refused: host `python`/`R` interpreters (use `coala_execute_*`), container commands (`docker`, `podman`, `nerdctl`, `xcrunner`), host service managers (`systemctl`, `systemd-run`, `journalctl`), a debugger or tracer that attaches to a running process, paths in the container runner's own folders, writes under `state/` or through external `inputs/` symlinks, large `cat` of `inputs/` files (`shell_refuse_inputs_read_bytes`), `head -n` beyond `shell_head_max_lines`, and dot-path listings (`.git`, `.env`, `.agents/`). Each job runs under a memory ceiling (`shell_job_memory_max`, default 80% of RAM) in a systemd user scope, so a runaway is killed inside its own cgroup rather than taking the machine down; run **one sample at a time** and use the tool's own `--threads` option instead of one process per sample. **Long commands are waited for**, not killed: past `shell_timeout_sec` a command becomes a long job with a watcher (`state/jobs/<id>/watch.log`), detached children are waited for, a job whose CPU, output and writes all stop growing for `shell_job_stall_sec` is killed, and `shell_job_max_sec` (4 h) is the cap. The stall check samples only the job's own process group, so a quiet submission client (`srun`, `sbatch --wait`, `ssh host cmd`) looks idle — set `shell_job_stall_sec: 0` on HPC or remote hosts. `sleep` is refused — the harness owns the wait. Running `xcodon` itself from the shell is refused too. Inside a Slurm job, long shell jobs and MCP calls wait at least as long as the job has left, minus 10 minutes, so xcodon does not cut off a run the job still has time for. Output is capped at `shell_output_max_chars`.
 - **`download_data`**: Zenodo records via a container with md5/size verification, GEO series via `coala_execute_r` + GEOquery, other URLs via host `wget`/`curl` or a project script.
 - **`read_step_record`**: the recorded gate / judge outcome of a checklist step.
 - **`list_mcp_tools`** / **`describe_mcp_tool`**: inspect MCP tools rather than grepping CWL on disk.
@@ -316,19 +362,26 @@ If the server fails to start, other tools may still run.
 
 ### Skills
 
-**`list_local_skills`**, **`fetch_local_skill`**, **`skill_propose_update`**, **`skill_apply_pending`** over project and host skills (`skill_auto_apply`, digests, `skill_digest_max_chars`). The two mutating tools are side-effect tools gated by execution approval and human-in-the-loop (HITL) pauses. `skill_apply_pending` runs the [compose step](#memory-and-lessons). Bundled skills: `analysis-method-selection`, `coala-client`, `coala-runtime`, `cwl-commandlinetool`, `find-tools`, `scientific-basics`, `self-improving-agent`, `skill-creator`.
+**`list_local_skills`**, **`fetch_local_skill`**, **`skill_propose_update`**, **`skill_apply_pending`** over project and host skills (`skill_auto_apply`, digests, `skill_digest_max_chars`). The two mutating tools are side-effect tools gated by execution approval and human-in-the-loop (HITL) pauses. `skill_apply_pending` runs the [compose step](#memory-and-lessons). Bundled skills: `analysis-method-selection`, `coala-client`, `coala-runtime`, `cwl-commandlinetool`, `find-tools`, `scientific-basics`, `self-improving-agent`, `skill-creator`, `stats-ml-basics`.
 
 The research skills load in three tiers, so the agent prompt does not carry their full text on every call:
 
 1. **Always on.** The rules the gate and the judge enforce are cut from `scientific-basics` and `analysis-method-selection` by heading and stay in the system prompt.
-2. **On demand.** Those two skills are listed with their trigger; the agent reads the rest with `fetch_local_skill`. Each fetch is counted in `state/skills_loaded.json` and in `skills_loaded` in `run_manifest.json`.
-3. **Per step.** Sections of host `domain-instructions` whose heading words match the plan's Aim or the current step go into the per-turn prompt; the other sections are listed by heading.
+2. **On demand.** Those two skills and `stats-ml-basics` are listed with their trigger; the agent reads the rest with `fetch_local_skill`. Each fetch is counted in `state/skills_loaded.json` and in `skills_loaded` in `run_manifest.json`.
+3. **Per step.** Sections of the host memory domain pages whose heading words match the plan's Aim or the current step go into the per-turn prompt; the other sections are listed by heading.
 
-The planning call still gets both research skills in full.
+The planning call gets its own skill text; see **Plan style** under [TUI and slash commands](#tui-and-slash-commands).
 
 ### External CLI handoff
 
-**`/codon <name>`** (model-facing tool **`external_cli_handoff`**) runs a configured external CLI (`tools.external_cli`, plus **`handoff_cli_presets`** merged case-insensitively with the built-in `gemini`, `gemini-cli`, `codex`) with a timeout, handing over `handoff/prompt.md` — useful for escalating to another coding agent.
+**`/codon <name>`** (model-facing tool **`external_cli_handoff`**) runs a configured external CLI (`tools.external_cli`, plus **`handoff_cli_presets`** merged case-insensitively with the built-in `gemini`, `gemini-cli`, `codex`, `antigravity` and `agy`) with a timeout, handing over `handoff/prompt.md` — useful for escalating to another coding agent.
+
+A preset's `protocol` sets how xcodon talks to the agent:
+
+- `cli` (default) runs `command args… handoff/prompt.md` and returns its output.
+- `acp` starts `command args…` as an Agent Client Protocol (ACP) server and sends the prompt over the protocol. The built-in `antigravity` and `agy` presets run `agy acp` this way (after v0.6.1). xcodon answers each permission request with the preset's `permission` (`allow` or `reject`). `mode` and `model` set the agent's session mode and model. With `xcodon_tools` (default `true`), the agent also gets xcodon's script and tool-search tools as an MCP server. The result goes to `handoff/acp_log.md`, and the agent's errors to `handoff/acp_stderr.log`. If the agent needs a sign-in, sign in once in a terminal (Antigravity: `agy`).
+
+The same ACP presets can run every turn of a [direct-mode](#direct-mode) run.
 
 ### Standalone apps (webapps)
 
@@ -358,6 +411,7 @@ Paths are relative to the **project root** unless noted.
 | Path | Role |
 |------|------|
 | `agent.yaml` | Main agent configuration ([Configuration](/configuration)). `agent.yaml.bak` is the atomic-write backup used when the file is corrupt. |
+| `harness_rules.yaml` | Optional switches for single gate checks and judge rules ([Harness rules](/configuration#harness-rules-harness-rules-yaml)). |
 | `HEARTBEAT.md` | Optional long-lived context injected into the system prompt (size capped by config). |
 | `mcp.json` | Optional Coala/Cursor-style MCP server list at project root. |
 | `mcp_servers.json` | Legacy alias for the same schema (merged before `mcp.json`; for duplicates **`mcp.json` wins**). |
@@ -386,7 +440,12 @@ Paths are relative to the **project root** unless noted.
 | `state/figure_views.jsonl`, `state/skills_loaded.json` | Images shown to the model; on-demand skill fetches. |
 | `state/validation_overrides.json`, `state/skill_finder.json` | Validation overrides (`codon validate ignore`) and skill-discovery decisions. |
 | `state/archive/` | Archived sessions after `/new`. |
+| `state/llm_requests.jsonl` | The system prompt and tool schemas of each agent model call; unchanged text is stored once. |
+| `state/direct_mode.json`, `state/direct_work/` | [Direct mode](#direct-mode): the run's stage, and the finished work conversations. |
+| `workspace/notes.md`, `workspace/final.py`, `workspace/review/conditions.md` | Direct mode: the agent's notes, the script that writes every deliverable, and the reviews' record of each condition. |
+| `state/acp_turns.md`, `state/acp_session.json`, `state/acp_stderr.log` | Direct-mode turns on an ACP agent: each turn in full, the current session id, the agent's errors. |
 | `handoff/prompt.md` | Prompt handed to an external CLI agent via `/codon <agent>`. |
+| `handoff/acp_log.md`, `handoff/acp_stderr.log` | Reply, tool calls and permission answers of an ACP handoff; the agent's errors. |
 | `memory/<reflection_skill_folder>/SKILL.md`, `memory/hooks.md`, `memory/notes.md` | Project lessons from reflection (default folder `reflections`); the memory-hooks log; findings the agent keeps for the next dream. |
 | `skills/`, `skills/_pending/` | Project skills (`SKILL.md` trees); proposals awaiting the compose step, or review when `skill_auto_apply: false`. |
 | `skills/<name>/.history/` | Compose decisions (`decisions.md`) and the last 10 replaced versions. |
