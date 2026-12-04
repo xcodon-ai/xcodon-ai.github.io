@@ -1,6 +1,6 @@
 # Configuration reference
 
-All settings load from **`agent.yaml`** at the project root (via Pydantic). Types and defaults match [`src/xcodon/config.py`](https://github.com/xcodon-ai/xcodon/blob/main/src/xcodon/config.py). Nested objects use YAML nesting under `tools:` and `memory_hooks:`.
+All settings load from **`agent.yaml`** at the project root (via Pydantic). Types and defaults match [`src/xcodon/config.py`](https://github.com/xcodon-ai/xcodon/blob/main/src/xcodon/config.py). Nested objects use YAML nesting under `tools:`, `memory_hooks:` and `prompt_cache:`.
 
 **Field-by-field schema (generated):** [config-reference.md](config-reference.md) — regenerate with `python scripts/gen_config_reference.py` after changing `config.py`.
 
@@ -15,9 +15,12 @@ At startup, xcodon loads **unset** keys from **`~/.xcodon/.env`**. Host-wide def
 | `XCODON_SKIP_COALA_CHECK=1` | Skip the Coala availability check at startup. |
 | `XCODON_COALA_SKILL_PATH` | Override path to the bundled Coala skill `SKILL.md`. |
 | `XCODON_GLOBAL_MEMORY_ROOT` | Override the host memory root (default `~/.xcodon/memory`). |
-| `XCODON_PROJECTS_REGISTRY` | Override the projects registry JSON path. |
+| `XCODON_PROJECTS_REGISTRY` | Override the projects registry JSON path (default `~/.xcodon/projects_registry.json`). |
 | `XCODON_SKILL_CACHE_ROOT` | Override the skills.sh download cache (default `~/.xcodon/cache/skills`). |
 | `XCODON_WEB_DIST` | Built web frontend directory for `serve` / `onboard`. |
+| `XCODON_LLM_TIMEOUT_SCALE` | Multiply every LLM request deadline, for example `3` for a slow local server. See [Timeouts](/llm-configuration#timeouts). |
+| `XCODON_STOP_AFTER_STEP` | Test aid for autonomous plan-mode runs. Ends the run once the named checklist step is done: a number, or a word its title matches (`last:` picks the last match). The run-end stages do not run. Run the project again without the variable to resume. |
+| `GITHUB_TOKEN` or `COALA_REPO_TOKEN` | Optional GitHub token for Coala index and skill fetches. A token without read access to the repository causes 404 errors; unset it to use public access. |
 | `XCODON_SYSTEM_CERTS=0` | Verify HTTPS (Hypertext Transfer Protocol Secure) with certifi's bundle only. By default xcodon trusts the operating system's certificate store too, so a company proxy that re-signs HTTPS works. |
 | `XCODON_ALLOW_NATIVE_WINDOWS=1` | Start on native Windows anyway (unsupported). xcodon runs on Windows through WSL2 (Windows Subsystem for Linux); see [Windows (WSL2)](/windows-wsl). |
 
@@ -78,8 +81,9 @@ plan_reasoning_effort: high
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `model` | `gemini/gemini-3.8-flash` | LiteLLM model id. The TUI `/model` menu and the web model picker list current Google, Anthropic and OpenAI models; any other LiteLLM id still works when typed in. Providers, keys, gateways and local servers: [LLM configuration](/llm-configuration). **Gemini 3 and later** ids (e.g. `gemini/gemini-3.8-flash`, `gemini/gemini-4-argon`) omit sampling params in xcodon — LiteLLM defaults to **temperature=1.0** (lower values can cause loops or degraded reasoning on Google's side). |
+| `model` | `gemini/gemini-3.8-flash` | LiteLLM model id. The TUI `/model` menu and the web model picker list current Google, Anthropic and OpenAI models; any other LiteLLM id still works when typed in. After v0.6.1, both lists also offer ChatGPT subscription models (`chatgpt/…`), and the web picker offers `acp/antigravity`, an Agent Client Protocol (ACP) coding agent that runs only in direct mode. Providers, keys, gateways and local servers: [LLM configuration](/llm-configuration). **Gemini 3 and later** ids (e.g. `gemini/gemini-3.8-flash`, `gemini/gemini-4-argon`) omit sampling params in xcodon — LiteLLM defaults to **temperature=1.0** (lower values can cause loops or degraded reasoning on Google's side). |
 | `llm_tool_choice` | `"auto"` | `tool_choice` for the agent loop. `"auto"` sends none (the provider decides) and `"required"` once after a turn stalls in prose. `null` never sends one; local **vLLM** needs this unless started with `--enable-auto-tool-choice` and `--tool-call-parser`. Other values (`"required"`, `"none"`) are sent on every request with tools. |
+| `llm_max_output_tokens` | `null` | Most tokens one agent reply may use, reasoning included (sent as `max_tokens`; at least `1024`). `null` leaves it to the provider. Set it for a self-hosted server whose default is the whole context window. |
 | `llm_temperature` | `0.2` | Sampling temperature for the agent loop and `/compact` (0.0–2.0). `null` leaves it to the provider (usually 1.0). Never sent to models that refuse it: GPT-5, Gemini 3, Claude Opus 4.7+ / Sonnet 5+ / Fable, and any Claude model while thinking. |
 | `max_steps` | `20` | Max LLM rounds per user message; feeds LangGraph recursion limit (hard cap — no silent overrun). |
 | `same_tool_max_repeats` | `5` | Blocks identical `(tool_name, arguments)` beyond this count in one turn (`0` disables). |
@@ -120,6 +124,9 @@ plan_reasoning_effort: high
 | `plan_context_digest_max_chars` | `8000` | Recent `outputs/plan_context_digest.md` in `/codon plan` (`0` = off). |
 | `plan_context_digest_file_max_chars` | `48000` | Trim oldest digest sections to cap file size. |
 | `plan_digest_substance_min_chars` | `400` | If digest file ≥ this, `/codon plan` uses shorter checkpoint tail. |
+| `context_budget_tokens` | `200000` | Most tokens one agent model call should carry. The working budget is the smaller of this and the model's context window. `0` uses the full window; any other value must be at least `32000`. |
+| `compaction_trigger_fraction` | `0.8` | Share of the context budget at which the conversation is compacted (`0.5`–`0.95`). Compaction keeps the most recent 15% of the budget word for word and replaces the rest with a recap. |
+| `model_context_window_tokens` | `null` | Context window of the agent model, for models LiteLLM does not know (for example a local vLLM server). `null` asks LiteLLM and falls back to 128,000 tokens. |
 | `reflection_enabled` | `true` | Post-turn reflection LLM pass. When the turn shows a finding a later run could not work out again from its files (a strategy, a checked rule, a tool quirk or a fix that took several tries), it writes a lesson entry to the project lesson log, or bumps *Seen* on a known lesson; otherwise it writes nothing. |
 | `host_memory_enabled` | `true` | Read and dream host memory (`~/.xcodon/memory/`) for this project. `false` (use it for benchmark runs) drops the host memory index, page prefetch, host domain rules and the `/global-memory/` mount. `xcodon dream` and `/codon wrap` then refuse the project, and `/codon tidy` is off. See [Host memory](/agent#host-memory). |
 | `reflection_skill_folder` | `reflections` | Project `memory/<folder>/` for the lesson log. `/codon wrap` and `xcodon dream` fold it into host `~/.xcodon/memory/lessons.md`. |
@@ -145,7 +152,30 @@ plan_reasoning_effort: high
 | `tools` | (see below) | Tool-related sub-options. |
 | `mcp_tools_max` | `0` | Cap MCP tools exposed (`0` = no cap). |
 
-**Context compression** is handled by Deep Agents **SummarizationMiddleware** (automatic near context limits) plus TUI **`/compact`** — not separate `compaction_*` YAML keys. Summaries append to `outputs/plan_context_digest.md` via `XCodonCompactionHooksMiddleware`. See [Agent backend](/agent-backends#context-compression-replaces-native-compactionpy).
+**Context compression** is handled by Deep Agents **SummarizationMiddleware** (automatic near context limits) plus TUI **`/compact`**. xcodon builds that middleware itself, sized by `context_budget_tokens` and `compaction_trigger_fraction` (`agent/compaction.py`). Summaries append to `outputs/plan_context_digest.md` via `XCodonCompactionHooksMiddleware`. See [Agent backend](/agent-backends#context-compression).
+
+## Run mode settings
+
+A project runs in **plan mode** (a stepped plan and a checklist) or in **direct mode** (no plan; one conversation does the task, then fresh conversations review it). How each mode works: [Direct mode](/agent#direct-mode). Every field with its full text: [Config field reference](/config-reference).
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `run_mode` | `auto` | What the TUI and web setup pick once the subject is known. Only your own plan or a typed task can run in direct mode; a paper, a template or a software project always runs in plan mode. `auto` and `direct`: your own plan runs in direct mode, and the setup step lets you pick plan mode instead. `plan`: every subject runs in plan mode. Setup writes the result to `direct_mode`. |
+| `direct_mode` | `false` | The switch a run reads. A headless run reads only this field. `xcodon init --run-mode direct` sets it. |
+| `direct_mode_steps` | `150` | Model-call cap for the work turn of a direct run. |
+| `direct_mode_check_steps` | `30` | Model-call cap for the last review conversation. `0` turns every review off. |
+| `direct_mode_condition_steps` | `20` | Model-call cap for the review of one condition the task names. |
+| `direct_mode_reviews` | `auto` | After v0.6.1. `each`: one fresh review per condition the task names, then the last review. `one`: only the last review. `auto`: `one` for an ACP agent, `each` for xcodon's own loop. |
+| `direct_mode_agent` | `null` | After v0.6.1. A `/codon` handoff preset with `protocol: acp`, for example `antigravity`. Each direct-mode turn then goes to that coding agent instead of xcodon's own loop, and no LiteLLM model or key is needed. A model id `acp/<preset>` does the same. In plan mode, xcodon refuses to run with an ACP agent. See [Coding agents over ACP](/llm-configuration#coding-agents-over-acp-antigravity). |
+| `direct_mode_agent_sec_per_step` | `60` | After v0.6.1. Time limit for an ACP agent's turn: this many seconds per model call the turn would have had. |
+| `direct_mode_tool_search` | `true` | Give a direct run `coala_search` and skill import, so it looks for an established tool before it writes a known method by hand. |
+| `plan_style` | `goal` | Plan mode. `goal`: each step states its goal and expected result; the agent picks the method after it looks at the data. `method`: each step carries its full method, written before any code runs; an exploration step and a re-plan then revise it. |
+| `cheap_looks` | `true` | Plan mode. A look at the data costs one model call: inline scripts, plain output and no digest message after a tool round. |
+| `plan_review` | `true` | Headless plan-mode runs. Once the checklist is complete, run direct mode's reviews of each condition the task names, then check the files. |
+| `plan_drafts` | `3` | Plan drafts written and merged before the review. Used only with `plan_style: method`; `goal` writes one draft. |
+| `explore_first` | `true` | Add a first exploration step to a fresh plan. Used only with `plan_style: method`. |
+
+The config field reference lists the rest: `direct_mode_condition_close_steps`, `direct_mode_domain_skills`, `direct_mode_method_rules`, `direct_mode_fix_rounds`, `explore_before_plan`, `round_digest_enabled`, `history_arg_truncation`, `step_data_facts` and `improve_rounds`.
 
 ## Harness rules (`harness_rules.yaml`)
 
@@ -157,8 +187,8 @@ xcodon checks each finished step in two ways: the **gate** (fixed code checks, n
 
 | Group | Default | Checks |
 |-------|---------|--------|
-| `core` | on | `declared_check` (the agent's own checks file passes and is not loosened), `artifact` (promised files exist), `deliverable` (graded write-ups keep their sections and are current), `quarantine` (no fabricated file re-created), `lineage` (outputs trace to inputs) |
-| `integrity` | on | `fabrication` (code draws or types values instead of reading data; graded files are scanned again at run end), `data_facts`, `visual_check`, `claim` (claims agree with the step's tables), `output_consistency` (one value per quantity) |
+| `core` | on | `declared_check` (the agent's own checks file passes and is not loosened), `artifact` (promised files exist), `deliverable` (graded write-ups keep their sections and are current), `lineage` (outputs trace to inputs), `quarantine` (no fabricated file re-created), `method_test` (each method module in `workspace/methods` has a planted-truth test that passes) |
+| `integrity` | on | `data_facts` (only with `step_data_facts`), `claim` (claims agree with the step's tables), `visual_check`, `fabrication` (code draws or types values instead of reading data; graded files are scanned again at run end), `id_values` (identifiers in a deliverable table come from the input tables), `output_consistency` (one value per quantity) |
 | `plan_binding` | off | `restriction` (a stated subset is proven on the output), `expected_number` (plan numbers bound to their column), `expected_coverage`, `row_key` |
 | `tools` | off | `tool_ran`, `tool_unused`, `source_used`, `workload` |
 
@@ -239,6 +269,9 @@ When `prompt_cache.enabled` is `true` (default), xcodon attaches a cache marker 
 | `allow_coala_cli` | `true` | Allow `coala_search` / `coala_invoke` in the loop. |
 | `plan_allow_coala_search` | `true` | `/codon plan` may still search even if `allow_coala_cli` is false. |
 | `plan_allow_coala_skill_import` | `true` | `/codon plan` may `coala_invoke` skill import even if loop disallows coala. |
+| `coala_plain_output` | `false` | Return a `coala_execute_*` result as the script's plain output instead of the executor's JSON record. `cheap_looks` and direct mode turn it on for the run. |
+| `coala_default_mounts` | `false` | Mount `inputs`, `workspace` and `outputs` at `/inputs`, `/workspace_host` and `/outputs` when a `coala_execute_*` call names no `input_files`. `cheap_looks` and direct mode turn it on for the run. |
+| `coala_short_script_tools` | `false` | Give the two `coala_execute_*` tools a short schema with no `params` wrapper. `cheap_looks` turns it on for a plan-mode run; direct mode has its own short tools. |
 | `library_skill_prefetch` | `true` | Before the first analysis script write or `coala_execute_*` with library `packages`, auto-run `coala_search` → `coala skill` → `fetch_local_skill` and defer the write/execute until SKILL.md is loaded. A CLI the script installs itself (`micromamba create … hisat2`, `apt-get install …`) counts as a dependency too, so it takes the same route instead of skipping Coala. With `allow_coala_cli`, a result that shows a CLI is missing names its Coala MCP toolset when the registry has one, and a local download-install of such a tool (`wget …/tool-1.2.tar.gz`, `git clone …/tool`) is deferred once. |
 | `allow_coala_skill_import` | `true` | Let the live agent run `coala_invoke ["coala","skill",…]` to import a toolset's SKILL.md into `.agents/skills/`. `false` removes tool-level playbooks but keeps `coala_search` and MCP imports working. `plan_allow_coala_skill_import` governs the separate `/codon plan` prefetch. |
 | `coala_skill_skip_libraries` | `pandas`, `numpy`, `scipy`, `scikit-learn`, `sklearn`, `matplotlib`, `seaborn` | Libraries for which no Coala skill is fetched. The automatic prefetch skips them, and a manual `coala_search` / `coala_invoke` skill import for them is refused with the reason. Names match case-insensitively, with `.` and `-` treated alike. `[]` fetches a skill for every library. |
@@ -315,8 +348,24 @@ chat and recorded in the notebook; the web onboarding page lists plan-time looku
 | `command` | `gemini` | Executable for default handoff. |
 | `args` | `[]` | Args passed to command. |
 | `timeout_sec` | `600` | Handoff timeout. |
+| `protocol` | `cli` | After v0.6.1. `cli` runs `command *args handoff/prompt.md` and reads its output. `acp` starts `command *args` as an Agent Client Protocol (ACP) server and sends the prompt over the protocol. |
+| `mode` | `null` | ACP only. Session mode to set first, as the agent names it (Antigravity: `default`, `accept-edits`, `auto`, `plan`). |
+| `model` | `null` | ACP only. Value for the agent's `model` session option. |
+| `permission` | `allow` | ACP only. The answer to each permission request: `allow` or `reject` (once each). The result lists every answer. |
+| `xcodon_tools` | `true` | ACP only. Give the agent xcodon's script tools (`coala_execute_python`, `coala_execute_r`) and, with `direct_mode_tool_search`, the tool search, as a Model Context Protocol (MCP) server. `false` leaves the agent its own tools only. |
 
-Each **`handoff_cli_presets`** entry has `command`, `args`, optional `timeout_sec` override.
+Each **`handoff_cli_presets`** entry has the same fields: `command` (required), `args`, an optional `timeout_sec` override, and the ACP fields. Built-in presets: `gemini` and `gemini-cli` (command `gemini`), `codex`, and, after v0.6.1, `antigravity` and `agy` (command `agy acp`, `protocol: acp`). An entry with the same name replaces a built-in one.
+
+```yaml
+tools:
+  handoff_cli_presets:
+    antigravity:
+      command: agy
+      args: [acp]
+      protocol: acp
+      mode: accept-edits
+      timeout_sec: 1800
+```
 
 ## MCP server entry (`mcp_servers[]`)
 

@@ -1,8 +1,12 @@
 # LLM configuration
 
-xcodon talks to large language models (LLMs) through [LiteLLM](https://docs.litellm.ai/docs/providers). LiteLLM turns one model id into a call to the right provider. This page shows how to pick a model, where to put credentials, and how to reach hosted providers, a ChatGPT subscription, gateways and local servers.
+xcodon talks to large language models (LLMs) through [LiteLLM](https://docs.litellm.ai/docs/providers). LiteLLM turns one model id into a call to the right provider. This page shows how to pick a model, where to put credentials, and how to reach hosted providers, a ChatGPT subscription, gateways and local servers. It also shows how to hand direct-mode work to a coding agent such as Antigravity instead of a model.
 
 The agent loop sends tools on every request. Pick a model that supports tool calling (also called function calling). A model without it cannot run the agent.
+
+::: tip Version note
+Parts of this page describe code newer than release v0.6.1. They are marked *After v0.6.1*. They are on the `main` branch but not yet in a release.
+:::
 
 ## How xcodon picks the model
 
@@ -24,8 +28,9 @@ A model id is a LiteLLM id. Most ids start with a provider prefix and a slash:
 | `ollama_chat/`, `ollama/` | Ollama | `ollama_chat/<model>` |
 | `hosted_vllm/` | A vLLM server | `hosted_vllm/<model>` |
 | `lm_studio/` | LM Studio | `lm_studio/<model>` |
+| `acp/` | A coding agent over the Agent Client Protocol (ACP), not a LiteLLM model. *After v0.6.1.* | `acp/antigravity` |
 
-The default model is **`gemini/gemini-3.8-flash`**. LiteLLM's [provider list](https://docs.litellm.ai/docs/providers) has every prefix.
+The default model is **`gemini/gemini-3.8-flash`**. LiteLLM's [provider list](https://docs.litellm.ai/docs/providers) has every prefix except `acp/`, which is xcodon's own (see [Coding agents over ACP](#coding-agents-over-acp-antigravity)).
 
 ### Where the model is set
 
@@ -61,9 +66,14 @@ xcodon run my-project --model openai/responses/gpt-6.1-sol
 
 `/model <id>` saves the id to `agent.yaml` and tests it in one step.
 
-**Web model picker.** The web workbench (`xcodon serve` or `xcodon onboard`) shows the same model list in a drop-down. Choose *Other* to type any LiteLLM id. The model goes to `agent.yaml`.
+**Web model picker.** The web workbench (`xcodon serve` or `xcodon onboard`) shows the same model list in a drop-down, grouped by provider. Choose *Other* to type any LiteLLM id. The model goes to `agent.yaml`.
 
-The list in both places holds current Google, Anthropic and OpenAI models. Any other LiteLLM id still works when you type it.
+The list in both places holds current Google, Anthropic and OpenAI models. Any other LiteLLM id still works when you type it. *After v0.6.1*, the list also holds:
+
+- ChatGPT subscription models (`chatgpt/…`), in both places. See [ChatGPT subscription](#chatgpt-subscription-chatgpt-models).
+- The Antigravity coding agent (`acp/antigravity`), in the web picker only. See [Coding agents over ACP](#coding-agents-over-acp-antigravity).
+
+For these two kinds, the web form shows a sign-in panel in place of the API key fields.
 
 ### Separate models for planning and review
 
@@ -151,7 +161,7 @@ The web UI uses `model` to pre-fill the model for a new project. xcodon maps `ap
 
 The web form shows the variable name next to each field. A provider prefix wins over a vendor name inside the id: `openrouter/anthropic/claude-sonnet-5-5` uses the OpenRouter variables. Variables the form does not set, such as `AZURE_API_VERSION`, go in the shell or in `~/.xcodon/.env`.
 
-The web UI refuses to save a key whose prefix does not match the model's provider. For example, an `sk-ant-` key with a `gpt-` model fails. It skips this check when you also give a base URL, and for Azure, vLLM, LM Studio, the LiteLLM proxy and Ollama, whose keys have no fixed prefix.
+The web UI refuses to save a key whose prefix does not match the model's provider. For example, an `sk-ant-` key with a `gpt-` model fails. It skips this check when you also give a base URL, and for Azure, vLLM, LM Studio, the LiteLLM proxy and Ollama, whose keys have no fixed prefix. *After v0.6.1*, it also skips `chatgpt/` and `acp/` ids, which sign in without an API key.
 
 ## Hosted providers with API keys
 
@@ -213,13 +223,24 @@ model: azure/<deployment-name>
 
 ## ChatGPT subscription (`chatgpt/` models)
 
-A `chatgpt/` id uses your ChatGPT account instead of an API key. This uses OpenAI's ChatGPT sign-in through LiteLLM's `chatgpt` provider. xcodon adds no sign-in code of its own. Check that OpenAI's terms for your plan allow this use before you rely on it.
+A `chatgpt/` id uses your ChatGPT account instead of an API key. This uses OpenAI's ChatGPT sign-in through LiteLLM's `chatgpt` provider. xcodon runs LiteLLM's own sign-in steps and stores no tokens of its own. Check that OpenAI's terms for your plan allow this use before you rely on it.
 
 ```yaml
 model: chatgpt/gpt-6.1-sol
 ```
 
-LiteLLM's model list includes, among others, `chatgpt/gpt-6.1-sol`, `chatgpt/gpt-6-sol`, `chatgpt/gpt-6-luna`, `chatgpt/gpt-6-astra` and `chatgpt/gpt-5.5`.
+*After v0.6.1*, the TUI `/model` menu and the web model picker list these ids under *ChatGPT subscription*:
+
+| Model id | Label |
+|----------|-------|
+| `chatgpt/gpt-6.2-sol` | ChatGPT GPT-6.2 Sol |
+| `chatgpt/gpt-6.2-astra` | ChatGPT GPT-6.2 Astra |
+| `chatgpt/gpt-6.1-sol` | ChatGPT GPT-6.1 Sol |
+| `chatgpt/gpt-6.1-terra` | ChatGPT GPT-6.1 Terra |
+| `chatgpt/gpt-6-luna` | ChatGPT GPT-6 Luna |
+| `chatgpt/gpt-5.5` | ChatGPT GPT-5.5 |
+
+In v0.6.1, type the id instead. Any other `chatgpt/` id works too (see [What xcodon does for `chatgpt/` ids](#what-xcodon-does-for-chatgpt-ids)).
 
 ### Sign in
 
@@ -239,7 +260,16 @@ To sign in on its own, or again after a failed sign-in:
 xcodon chatgpt-login
 ```
 
-LiteLLM cannot start the sign-in inside work that is already running. So if you switch to a `chatgpt/` model inside a running session (for example with `/model` or in the web picker), xcodon reports that a sign-in is needed. Run `xcodon chatgpt-login` in a terminal, then try again.
+LiteLLM cannot start the sign-in inside work that is already running. So if you switch to a `chatgpt/` model inside a running session (for example with `/model`), xcodon reports that a sign-in is needed. Run `xcodon chatgpt-login` in a terminal, then try again.
+
+**Sign in from the web page.** *After v0.6.1.* When you pick a `chatgpt/` model in the web workbench, the form shows a *Sign in to ChatGPT* button in place of the API key fields:
+
+1. Click *Sign in to ChatGPT*.
+2. The page shows the sign-in address and a one-time code.
+3. Open the address, enter the code, and wait. The page checks every few seconds.
+4. The page shows *Signed in to ChatGPT*.
+
+The server stores the tokens in the same file that `xcodon chatgpt-login` writes. The sign-in lives on the machine that runs `xcodon serve`, not in your browser.
 
 LiteLLM warns that device codes are a common phishing target. Do not share the code.
 
@@ -257,6 +287,49 @@ LiteLLM warns that device codes are a common phishing target. Do not share the c
 - LiteLLM adds its own default instructions in front of xcodon's system prompt. `CHATGPT_DEFAULT_INSTRUCTIONS` replaces that text.
 - LiteLLM sets `store` to false on every request.
 - Your ChatGPT plan's usage limits apply. A long run can reach them and stop.
+
+## Coding agents over ACP (Antigravity)
+
+*After v0.6.1.*
+
+The Agent Client Protocol (ACP) lets a program drive a coding agent over its standard input and output. xcodon can send every direct-mode turn to such an agent instead of a LiteLLM model. The built-in preset is `antigravity` (alias `agy`), which starts Google's Antigravity command-line agent with `agy acp`. The agent uses its own model and its own sign-in, so xcodon needs no API key.
+
+Limits:
+
+- **Direct mode only.** An ACP agent runs your own plan or a typed task. A paper, a research template or a software project runs in plan mode, which needs a LiteLLM model. xcodon refuses to start an ACP agent in plan mode.
+- **Not in the TUI menu.** The TUI `/model` menu does not list ACP agents. Use the web picker or `agent.yaml`.
+
+### Set up Antigravity
+
+1. Install the `agy` command on the machine that runs xcodon:
+
+   ```bash
+   curl -fsSL https://antigravity.google/cli/install.sh | bash
+   ```
+
+2. Sign in once in a terminal: run `agy`, or `agy acp --login`.
+3. Pick the agent in one of these ways:
+   - Web: choose *Antigravity (agy) — direct mode only* in the model picker. The form says whether `agy` is installed on the server.
+   - `agent.yaml`: set `model: acp/antigravity`.
+   - `agent.yaml`: keep your model and set `direct_mode_agent: antigravity`. This field wins over the model id.
+
+For a headless project, create it in direct mode:
+
+```bash
+xcodon init my-task --model acp/antigravity --run-mode direct
+```
+
+A one-shot or headless `xcodon run` checks three things before it starts: the project runs in direct mode, the preset exists with `protocol: acp`, and its command is on the `PATH`. It does not check the sign-in. If the agent has no stored sign-in, the turn stops with a message that says how to sign in.
+
+### What the agent gets
+
+- **Every turn.** The work turn, the finish turns, each review and each fix round go to the agent. So do the side calls, such as the list of conditions to review.
+- **A time limit, not a call cap.** xcodon cannot count an agent's model calls. Each turn gets `direct_mode_agent_sec_per_step` seconds (default `60`) per call it would have had. The work turn's 150 calls at 60 s give 2.5 hours.
+- **One review.** With `direct_mode_reviews: auto` (the default), an ACP agent gets only the last review, not one per condition.
+- **xcodon's tools.** The agent works in the project folder with its own shell and file tools. It also gets xcodon's script tools (`coala_execute_python`, `coala_execute_r`) and, with `direct_mode_tool_search`, the tool search, as a Model Context Protocol (MCP) server. Set `xcodon_tools: false` on the preset to leave them out.
+- **Skills from the setup page.** The agent gets the domain skills you chose on the setup page. It gets no automatic skill lookup.
+
+Preset options such as the agent's session mode, its model and its answer to permission requests are in [`tools.external_cli`](/configuration#tools-external-cli-externalcliconfig). The same preset also works as a one-off handoff: `/codon antigravity <request>` sends one request to the agent.
 
 ## Claude
 
@@ -466,6 +539,8 @@ xcodon has no separate test command. It tests the model with a one-token request
 
 The test makes up to three attempts when the connection drops. A key or model error fails at once.
 
+For an `acp/` id (*after v0.6.1*), xcodon sends no request. It checks that the preset exists with `protocol: acp` and that its command is on the `PATH`.
+
 `XCODON_SKIP_LLM_CHECK=1` skips the test. Use it for automation only.
 
 ## Troubleshooting
@@ -474,7 +549,7 @@ The test makes up to three attempts when the connection drops. A key or model er
 |---------|--------------|-----|
 | "The API key was rejected for model …" | The key is missing, wrong, or belongs to another provider. | Check the key variable for the model (see [Where credentials live](#where-credentials-live)). A shell export wins over `.env` and `settings.json`, so an old export can hide a new key. |
 | "Model … is Anthropic, but this API key looks like OpenAI" | Model and key belong to different providers. | Change the model or the key so they match. |
-| Auth error on a `chatgpt/` id that mentions an API key or device-code login | No stored ChatGPT sign-in, or the refresh failed. | Run `xcodon chatgpt-login` in a terminal, then try again. See [Sign in](#sign-in). |
+| "Model … needs a ChatGPT sign-in, and none is stored" | No stored ChatGPT sign-in, or the refresh failed. | Run `xcodon chatgpt-login` in a terminal, or use *Sign in to ChatGPT* on the web page (*after v0.6.1*), then try again. See [Sign in](#sign-in). |
 | Gemini uses the wrong key | LiteLLM reads `GOOGLE_API_KEY` before `GEMINI_API_KEY`. | Unset the one you do not want. |
 | "The provider refused model … (HTTP 403)" | The key reached the provider, but it will not serve this model to this key. | Choose another model or check the account behind the key. |
 | HTTP 400 about `temperature` | The model accepts only its default temperature. | Set `llm_temperature: null`. |
@@ -483,3 +558,6 @@ The test makes up to three attempts when the connection drops. A key or model er
 | HTTP 400 about `reasoning_effort` with function tools | An OpenAI reasoning model on the chat completions route. | Use `openai/responses/<model>`. |
 | Connection refused, 404, or requests go to the wrong host | Wrong base URL, or the wrong variable for the prefix. | Check the base URL variable for the prefix (for example `HOSTED_VLLM_API_BASE` for `hosted_vllm/`). Include `/v1` where the server expects it. Check that `OPENAI_BASE_URL` is not set when you mean `OPENAI_API_BASE`. |
 | Timeout on a slow or busy server | The reply took longer than the deadline. | Set `XCODON_LLM_TIMEOUT_SCALE`, for example `3`. |
+| "An ACP coding agent runs only in direct mode" | The project runs in plan mode with an `acp/` model or `direct_mode_agent`. | Pick a LiteLLM model, or run your own plan or a typed task in direct mode. |
+| "The ACP agent … needs `agy`, which is not on PATH" | Antigravity is not installed on the machine that runs xcodon. | Install it (see [Set up Antigravity](#set-up-antigravity)). |
+| "… needs a sign-in" from an ACP agent | The agent has no stored sign-in. | Run `agy` once in a terminal and sign in, then try again. |

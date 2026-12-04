@@ -30,9 +30,9 @@ The installer adds a block to your shell startup file (`~/.bashrc`, `~/.bash_pro
 xcodon --version
 ```
 
-It also reports which container engine works on this machine (Docker, Podman, xcrunner, Apptainer or Singularity). xcodon uses Docker by default and switches to xcrunner by itself when Docker is not usable. For Podman, Apptainer or Singularity, pass the engine when you create a project, for example `xcodon init myproject --container-engine apptainer`. The installer prints that command for you.
+The installer also reports which container engine works on this machine (Docker, Podman, xcrunner, Apptainer or Singularity). xcodon uses Docker by default and switches to xcrunner by itself when Docker is not usable. For Podman, Apptainer or Singularity, pass the engine when you create a project, for example `xcodon init myproject --container-engine apptainer`. The installer prints that command for you.
 
-On a desktop machine the installer adds a launcher: an xcodon app in `~/Applications` on macOS, or an app-menu entry on a Linux desktop. A click opens the web UI, and starts it first when it is not running. The launcher keeps projects in `~/xcodon-projects`. There is no launcher on a cluster, over SSH, or on WSL.
+On a desktop machine the installer adds a launcher with the xcodon icon: an xcodon app in `~/Applications` on macOS, or an app-menu entry on a Linux desktop. A click opens the web UI, and starts it first when it is not running. The web UI then runs in a terminal window. Closing that window stops it. The launcher keeps projects in `~/xcodon-projects`. There is no launcher on a cluster, over SSH, or on WSL.
 
 Pass options after `bash -s --`, for example:
 
@@ -51,6 +51,8 @@ curl -fsSL https://xcodon.ai/install.sh | bash -s -- --prefix /scratch/$USER/xco
 | `--no-modify-rc` | Do not change your shell startup file. |
 | `--check` | Report what this machine has. Install nothing. |
 | `--uninstall` | Remove xcodon. Your projects and settings in `~/.xcodon` stay. |
+
+Most options can also come from an environment variable: `XCODON_VERSION`, `XCODON_WHEEL`, `XCODON_PREFIX`, `XCODON_PYTHON`, `XCODON_PROJECTS`, or `XCODON_NO_LAUNCHER=1`.
 
 Run the installer again to upgrade. If you used `--prefix`, pass the same `--prefix` to upgrade or uninstall.
 
@@ -72,11 +74,26 @@ xcodon init myproject
 xcodon run myproject
 ```
 
-`init` creates the folder `./myproject/` with its `agent.yaml`. `run` opens the terminal UI. On the first run xcodon **onboards** the project: you give it a paper (PDF or URL), your own plan, or a software project; say whether to reproduce the paper's data or use your own; pick any matching community skills it found; and it writes the research plan and checklist to `outputs/research_plan.md`.
+`init` creates the folder `./myproject/` with its `agent.yaml`. `run` opens the terminal UI. On the first run xcodon **onboards** the project: you give it a paper (PDF or URL), your own plan or task, a research template, or a software project.
+
+### Plan mode and direct mode
+
+A project runs in one of two modes:
+
+- **Plan mode** drafts a research plan with steps. You review the plan before anything runs. A paper, a template or a software project always runs in plan mode.
+- **Direct mode** drafts no plan. One conversation works on your task as you wrote it. Then fresh conversations review the result, and code checks the output files.
+
+Your own plan or typed task runs in direct mode by default. You can pick plan mode instead when you set it up. [Direct mode](/agent#direct-mode) explains how it works.
+
+In direct mode, you pick any matching community skills, then xcodon waits. Type `start` to begin, `plan` to switch to plan mode, or `back` to choose the subject again.
+
+In plan mode, you say whether to reproduce the paper's data or use your own, and pick any matching community skills it found. xcodon then writes the research plan and checklist to `outputs/research_plan.md`.
 
 Then xcodon stops so you can review the plan. Nothing runs yet. Type a change in plain words, for example "merge steps 3 and 4", and xcodon edits the plan. It keeps the previous version as `outputs/research_plan.prev.md`. You can also ask a question about the plan, or edit the file by hand. Type `start` to begin step 1, `checklist` to show the checklist again, or `back` to choose the data again.
 
 After that, just chat. The agent works through the checklist step by step, asks before it runs anything, and records everything it did in the notebook.
+
+### Web UI
 
 Prefer a browser? The same session runs in a local web UI:
 
@@ -86,7 +103,16 @@ xcodon onboard
 
 It opens `http://127.0.0.1:8420` with the chat beside your project files. When port 8420 is taken, for example by a second xcodon, it uses the next free port and prints which one. A port you name with `--port` is used as given. If that port is busy, xcodon stops with a message.
 
-In the web UI, the model picker on the new-project page and in **Project settings** lists current models by provider. Its **Other** entry takes any LiteLLM model id. In the terminal UI, `/model` opens the same list. After planning, the **Edit the plan** box changes the plan by chat. Click **Start session** to begin step 1.
+In the web UI, the model picker on the new-project page and in **Project settings** lists current models by provider. Its **Other** entry takes any LiteLLM model id. Releases after v0.6.1 also list:
+
+- **ChatGPT subscription** models. They need no API key. Click **Sign in to ChatGPT** once, open the link it shows, and enter the code there. See [ChatGPT subscription](/llm-configuration#chatgpt-subscription-chatgpt-models).
+- **Antigravity**, a coding agent that xcodon drives over the Agent Client Protocol (ACP). It needs no API key. Install its `agy` command on the server and sign in there once. It runs only in direct mode, so only your own plan or task can use it.
+
+In the terminal UI, `/model` opens the same list, without Antigravity.
+
+For your own plan or task, the **Run mode** field picks direct or plan mode. In plan mode, the **Edit the plan** box changes the plan by chat. Click **Start session** to begin step 1. In direct mode, click **Start**.
+
+The buttons in the top bar switch between a light theme, a dark theme and your system's setting. The browser remembers the choice.
 
 ## Everyday commands
 
@@ -102,6 +128,9 @@ In the web UI, the model picker on the new-project page and in **Project setting
 | Start the project over from onboarding | `xcodon run myproject --reinit` |
 | Update host memory from finished projects | `xcodon dream myproject otherproject` ([Dreaming](/agent#dreaming)) |
 | See or switch the checks run on each step | `xcodon rules myproject` ([Harness rules](/configuration#harness-rules-harness-rules-yaml)) |
+| Start the web UI without opening a browser | `xcodon serve` |
+| Sign in to a ChatGPT subscription | `xcodon chatgpt-login` |
+| Run a small app the agent built in the project | `xcodon webapp run NAME -p myproject` ([Standalone apps](/agent#standalone-apps-webapps)) |
 
 Inside the UI, type `/help` for the full list of slash commands.
 
@@ -115,6 +144,16 @@ xcodon run myproject --super \
 ```
 
 `--subject-kind` is one of `pdf`, `url`, `own-plan`, `template`, `software-project`; `--reproduction-mode` is `paper` or `own-data`.
+
+An unattended run uses plan mode unless the project says otherwise. To run your own task in [direct mode](/agent#direct-mode), create the project with `--run-mode direct`:
+
+```bash
+xcodon init mytask --run-mode direct
+xcodon run mytask --super \
+  --subject-kind own-plan --subject /path/to/task.md --reproduction-mode own-data
+```
+
+`--run-mode direct` sets `direct_mode: true` in `agent.yaml`. An unattended run reads only that field. `--subject` can be a file or the task text itself. `--run-mode plan` does the opposite: the terminal and web UIs then default to plan mode for your own plan too.
 
 To run a project again from a clean start, add `--fresh`. It moves the previous run's conversation, notebook, report, checklist progress and check state to a sibling folder, `<project>.pre-fresh-<time>/`. Files in `workspace/` stay. `--fresh` works for the terminal UI, one-shot (`-m`) and unattended runs.
 

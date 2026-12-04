@@ -192,7 +192,7 @@ const smallFeatures = [
             <div class="xh-card-text">
               <h3>Plan, then work the checklist</h3>
               <p>
-                From a PDF, a URL or your own plan, xcodon writes a research plan with a
+                From a paper, as a PDF or a URL, xcodon writes a research plan with a
                 step-by-step checklist. You review it first. Then it works through the steps and
                 asks before it runs anything.
               </p>

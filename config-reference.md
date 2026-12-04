@@ -40,8 +40,11 @@ For curated explanations and examples, see [configuration.md](configuration.md).
 | `direct_mode_steps` | `int` | `150` | Model-call cap for the work turn of a direct run. |
 | `direct_mode_check_steps` | `int` | `30` | Model-call cap for the last review conversation (units with two conditions, and the files). 0 turns every review off. |
 | `direct_mode_condition_steps` | `int` | `20` | Model-call cap for the review of one condition the task names (0: use ``direct_mode_check_steps``). |
+| `direct_mode_reviews` | `Literal` | `auto` | How a direct run reviews its work. ``each``: a fresh conversation per condition the task names, then the last review (units with two conditions, the reference, the files). ``one``: only the last review. ``auto`` (default): ``one`` when an ACP agent does the turns (``direct_mode_agent``, or an ``acp/`` model), which finds the task's faults in its own looks, and ``each`` for xcodon's own loop, where the condition reviews found faults the work turn missed. |
 | `direct_mode_condition_close_steps` | `int` | `8` | Model-call cap for a closing turn, in the same conversation, after a condition review that ended without a line in its log: the verdict and the fix from what it already printed (0: none). |
 | `direct_mode_tool_search` | `bool` | `true` | When true, a direct run also gets ``coala_search`` and ``coala_invoke`` (skill import) and is told to look for an established tool before it writes a known method by hand. The tool runs from a script call that names the skill's image as ``docker_image``. A task with no packaged tool runs as before: the agent does not search. |
+| `direct_mode_agent` | `Optional[str]` | `null` | A ``/codon`` handoff preset with ``protocol: acp`` (for example ``antigravity``). When set, a direct run sends each conversation turn to that agent over the Agent Client Protocol instead of xcodon's own loop: the work turn, the finish turns, each condition review and each fix round, plus the side calls (the tool search's and the condition list). The agent works in the project root with its own shell and file tools and, unless the preset sets ``xcodon_tools: false``, xcodon's script and tool-search tools; no LiteLLM model or key is needed. The domain-skill lookup is skipped (``agent/acp_worker.py``). |
+| `direct_mode_agent_sec_per_step` | `int` | `60` | An ACP agent cannot be held to a number of model calls, so each turn gets a time limit instead: this many seconds per call the turn would have had (150 calls for the work turn at 60 s is 2.5 hours). |
 | `direct_mode_domain_skills` | `bool` | `true` | When true, a direct run looks for domain skills before its work turn, as a plan-mode run does before its plan: the skills the user chose on the setup page, else the automatic lookup on the task text (``tools.skill_finder_enabled``). The matches reach the agent as a list of skill files to read, beside the host's own domain rules for the task's topics (``agent/direct_skills.py``). |
 | `direct_mode_method_rules` | `bool` | `true` | When true, the first message of a direct run carries, after the task text, the method rules of the bundled skills ``scientific-basics`` and ``analysis-method-selection``: which method a kind of data and question calls for, what it must cover and what is reported with it (``plan_skill_context.direct_run_method_rules``). The call that lists the task's methods for the tool search (``direct_mode_tool_search``) reads the same tables, so it names the field's method where the task leaves one open. When false, the system prompt only names the skill files as optional reading. |
 | `direct_mode_fix_rounds` | `int` | `2` | How often a failed hard-fact check (a named deliverable is missing or unreadable, an identifier no input holds) goes back to the conversation. |
@@ -116,6 +119,12 @@ For curated explanations and examples, see [configuration.md](configuration.md).
 | `memory_hooks.on_compaction` | `bool` | `true` | After a successful context compaction, append a short stub with summary preview. |
 | `memory_hooks.target_folder` | `str` | `reflections` | No longer used: hooks always write to ``memory/hooks.md``. Kept so older agent.yaml files still load. |
 
+## `prompt_cache` (`PromptCacheConfig`)
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `prompt_cache.enabled` | `bool` | `true` | When true, attach cache breakpoints to the stable system prefix when the provider supports them. Prompt stable/volatile split always applies; this flag only toggles markers. |
+
 ## `tools` (`ToolsConfig`)
 
 | Field | Type | Default | Description |
@@ -160,7 +169,7 @@ For curated explanations and examples, see [configuration.md](configuration.md).
 | `tools.mcp_call_timeout_sec` | `int` | `14700` | Read timeout for every MCP tool call (``ClientSession.call_tool(read_timeout_seconds=…)``), including Coala CWL toolsets and the coala-runtime executors. A hung job returns an error after this long instead of blocking the run forever. Inside a Slurm job it is raised to the job's remaining time less 10 min when that is longer, so a long tool (Cell Ranger, a genome build) is not cut off while the job still has time (``agent/job_time.py``). Kept well above ``coala_execute_timeout_max_sec`` (and above ``shell_job_max_sec``): at the same value the two caps race, and the bare MCP timeout would win over the container's own timeout message and its partial stdout. ``0`` keeps an unlimited wait. |
 | `tools.coala_dispatch_python` | `bool` | `true` | When true (default), ``coala_search`` / ``coala_invoke`` use the **coala-client** Python APIs (tools index, skill import, MCP import) into the project's ``.agents/`` tree—no ``coala`` binary on PATH is required. Set false to force the legacy ``coala`` subprocess (e.g. for tests or custom CLI builds). |
 | `tools.external_cli` | `ExternalCliConfig` | (see nested section) |  |
-| `tools.handoff_cli_presets` | `dict[str, HandoffCliPreset]` | `{}` | Extra or overriding ``/codon <name>`` handoff profiles (keys are case-insensitive). Merged over built-in gemini / codex. |
+| `tools.handoff_cli_presets` | `dict[str, HandoffCliPreset]` | `{}` | Extra or overriding ``/codon <name>`` handoff profiles (keys are case-insensitive). Merged over built-in gemini / codex / antigravity (ACP). |
 | `tools.coala_runtime_server` | `Optional[str]` | `coala-runtime` | MCP server name that exposes coala_python_executor / coala_r_executor (default matches DEFAULT_COALA_RUNTIME_MCP_SERVER). |
 | `tools.coala_runtime_container_engine` | `Literal` | `docker` | Container engine for **coala-runtime** MCP. Merged into that server's env as ``COALA_CONTAINER_ENGINE`` (what **coala-runtime** reads; same as ``--engine``). Also sets ``COALA_RUNTIME_CONTAINER_ENGINE`` for older notes. |
 | `tools.coala_mcp_container_engine` | `Literal` | `docker` | CWL container runner for **coala mcp** imports: passed to coala-client ``container_runner`` and to subprocess ``coala mcp --container-runner`` (**docker**, **podman**, **singularity**, **xcrunner**; **apptainer** is sent as **singularity**). Also merged as ``COALA_MCP_CONTAINER_ENGINE`` on ``run_mcp.py`` MCP servers for downstream hints. |
@@ -187,6 +196,11 @@ For curated explanations and examples, see [configuration.md](configuration.md).
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
+| `tools.external_cli.protocol` | `Literal` | `cli` | ``cli`` runs ``command *args handoff/prompt.md`` and reads its output. ``acp`` starts ``command *args`` as an Agent Client Protocol server (e.g. ``agy acp``) and sends the prompt over the protocol. |
+| `tools.external_cli.mode` | `Optional[str]` | `null` | ACP only: session mode to set first, as the agent names it (Antigravity: ``default``, ``accept-edits``, ``auto``, ``plan``). |
+| `tools.external_cli.model` | `Optional[str]` | `null` | ACP only: value for the agent's ``model`` session option. |
+| `tools.external_cli.permission` | `Literal` | `allow` | ACP only: the answer to each permission request the agent sends (allow once or reject once). The handoff runs unattended, and each answer is listed in the result. |
+| `tools.external_cli.xcodon_tools` | `bool` | `true` | ACP only: start the agent's session with xcodon's tools as an MCP server (``agent/acp_tools_server.py``): ``coala_execute_python`` / ``coala_execute_r`` in the task's image with the project mounted, and ``coala_search`` / ``coala_invoke`` when ``direct_mode_tool_search`` is on. Off, the agent has only its own tools. |
 | `tools.external_cli.command` | `str` | `gemini` |  |
 | `tools.external_cli.args` | `list[str]` | `[]` |  |
 | `tools.external_cli.timeout_sec` | `int` | `600` |  |
@@ -195,6 +209,11 @@ For curated explanations and examples, see [configuration.md](configuration.md).
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
+| `tools.handoff_cli_presets.<name>.protocol` | `Literal` | `cli` | ``cli`` runs ``command *args handoff/prompt.md`` and reads its output. ``acp`` starts ``command *args`` as an Agent Client Protocol server (e.g. ``agy acp``) and sends the prompt over the protocol. |
+| `tools.handoff_cli_presets.<name>.mode` | `Optional[str]` | `null` | ACP only: session mode to set first, as the agent names it (Antigravity: ``default``, ``accept-edits``, ``auto``, ``plan``). |
+| `tools.handoff_cli_presets.<name>.model` | `Optional[str]` | `null` | ACP only: value for the agent's ``model`` session option. |
+| `tools.handoff_cli_presets.<name>.permission` | `Literal` | `allow` | ACP only: the answer to each permission request the agent sends (allow once or reject once). The handoff runs unattended, and each answer is listed in the result. |
+| `tools.handoff_cli_presets.<name>.xcodon_tools` | `bool` | `true` | ACP only: start the agent's session with xcodon's tools as an MCP server (``agent/acp_tools_server.py``): ``coala_execute_python`` / ``coala_execute_r`` in the task's image with the project mounted, and ``coala_search`` / ``coala_invoke`` when ``direct_mode_tool_search`` is on. Off, the agent has only its own tools. |
 | `tools.handoff_cli_presets.<name>.command` | `str` | (required) |  |
 | `tools.handoff_cli_presets.<name>.args` | `list[str]` | `[]` |  |
 | `tools.handoff_cli_presets.<name>.timeout_sec` | `Optional[int]` | `null` | If set, overrides ``tools.external_cli.timeout_sec`` for this preset only. |
