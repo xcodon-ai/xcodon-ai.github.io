@@ -34,6 +34,12 @@ python scripts/gen_config_reference.py
 The product window plays `public/media/xcodon-demo.mp4` (with `xcodon-demo-poster.png`). If the
 video fails to load, the poster image shows instead.
 
+## Blog
+
+Posts are the Markdown files in `blog/`. Each one needs `title`, `date` (YYYY-MM-DD) and
+`description` in its frontmatter. `blog/index.md` lists them newest first, through the data loader
+`blog/posts.data.ts`.
+
 ## Brand
 
 `public/brand/` holds the logo files: `xcodon-mark.png` (the helix "x", transparent),

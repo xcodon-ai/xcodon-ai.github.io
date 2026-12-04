@@ -47,6 +47,7 @@ export default withMermaid(
         { text: 'Home', link: '/' },
         { text: 'Guide', link: '/guide' },
         { text: 'Docs', link: '/docs' },
+        { text: 'Blog', link: '/blog/', activeMatch: '^/blog/' },
         { text: 'GitHub', link: 'https://github.com/xcodon-ai/xcodon' },
       ],
 
@@ -79,7 +80,7 @@ export default withMermaid(
       },
 
       footer: {
-        message: 'Released under the PolyForm Noncommercial License 1.0.0. Noncommercial use only.',
+        message: 'Released under the PolyForm Noncommercial License 1.0.0.',
         copyright: 'Copyright © xcodon-ai',
       },
 
