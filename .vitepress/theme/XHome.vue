@@ -102,10 +102,6 @@ const smallFeatures = [
     <section class="xh-hero">
       <div class="xh-glow" aria-hidden="true" />
       <div class="xh-wrap xh-hero-inner">
-        <p class="xh-eyebrow xh-reveal">
-          <span class="xh-eyebrow-dot" aria-hidden="true" />
-          Research execution layer
-        </p>
         <h1 class="xh-title xh-reveal">
           <span class="xh-title-1">
             <img
@@ -119,7 +115,7 @@ const smallFeatures = [
           <span class="xh-title-2">Research that actually runs.</span>
         </h1>
         <p class="xh-lead xh-reveal">
-          A model-agnostic research execution layer for AI-enabled science.
+          A scientific AI agent for sustained and auditable research execution.
         </p>
         <p class="xh-sub xh-reveal">
           Turn a paper or a research plan into an analysis that runs. Use any model, including
@@ -469,28 +465,6 @@ const smallFeatures = [
   display: flex;
   flex-direction: column;
   align-items: center;
-}
-.xh-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 22px;
-  padding: 5px 12px;
-  border: 1px solid var(--xh-border);
-  border-radius: 999px;
-  background: var(--xh-chip);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--vp-c-text-2);
-}
-.xh-eyebrow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--xh-cyan);
-  box-shadow: 0 0 10px var(--xh-cyan);
 }
 .xh-title {
   margin: 0;
