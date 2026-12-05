@@ -10,7 +10,7 @@ export default withMermaid(
   defineConfig({
     title: 'xcodon',
     description:
-      'A model-agnostic research execution layer for AI-enabled science. Turn a paper or a ' +
+      'A scientific AI agent for sustained and auditable research execution. Turn a paper or a ' +
       'research plan into an analysis that runs, checked and kept on the record.',
     base: '/',
     lang: 'en-US',
@@ -34,7 +34,7 @@ export default withMermaid(
             'containers, every step checked and kept on the record.',
         },
       ],
-      ['meta', { property: 'og:image', content: 'https://xcodon-ai.github.io/brand/og-image.png' }],
+      ['meta', { property: 'og:image', content: 'https://xcodon.ai/brand/og-image.png' }],
       ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ],
 
