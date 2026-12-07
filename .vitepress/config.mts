@@ -80,7 +80,7 @@ export default withMermaid(
       },
 
       footer: {
-        message: 'Released under the PolyForm Noncommercial License 1.0.0.',
+        message: 'Released under the xcodon Noncommercial License (BSD-based).',
         copyright: 'Copyright © xcodon-ai',
       },
 
