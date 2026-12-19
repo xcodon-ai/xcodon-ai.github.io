@@ -205,11 +205,13 @@ We ran xcodon on five public benchmarks with no human help and compared it with 
 <BarChart
   title="Terminal-Bench-Science · life sciences"
   sub="% of task runs solved · 19 tasks × 3 rounds · starts from raw EEG, MRI, microscopy, sequencing and clinical data"
-  :max="70"
+  :max="80"
   col-a="Model · agent"
   col-b="Runs resolved"
   :rows="[
+    { label: 'xcodon · Gemini 4 Carbon', value: 75.4, text: '75.4% ± 5.7', tip: '43 of 57 runs (14, 14 and 15 per round) · 18 of 19 tasks solved at least once · 396 of 423 verifier tests passed', hl: true },
     { label: 'GPT-6 Astra · Codex', value: 59.6, text: '59.6%', tip: 'Leaderboard: GPT-6 Astra with Codex' },
+    { label: 'mini-SWE-agent · Gemini 4 Carbon', value: 56.1, text: '56.1% ± 6.6', tip: 'Our run of mini-SWE-agent with the same model as xcodon · 32 of 57 runs · 384 of 420 verifier tests passed' },
     { label: 'Claude Opus 5.5 · Claude Code', value: 54.4, text: '54.4%', tip: 'Leaderboard: Claude Opus 5.5 with Claude Code' },
     { label: 'Fable 5.1 · Claude Code', value: 38.6, text: '38.6%', tip: 'Leaderboard: Fable 5.1 with Claude Code' },
     { label: 'xcodon · Gemini 3.8 Flash', value: 33.3, text: '33.3% ± 6.2', tip: '19 of 57 runs · ± 6.2% SE · 340 of 423 verifier tests passed', hl: true },
@@ -242,11 +244,11 @@ We ran xcodon on five public benchmarks with no human help and compared it with 
   ]"
 />
 </div>
-<figcaption>Figure 6. Accent bars are xcodon. With the same model, xcodon solved more than twice as many Terminal-Bench-Science runs as a minimal agent. The fully local run kept all data in-house.</figcaption>
+<figcaption>Figure 6. Accent bars are xcodon. On Terminal-Bench-Science, xcodon solved more runs than a minimal agent using the same model: 75% against 56% with Gemini 4 Carbon, and more than twice as many with Gemini 3.8 Flash. The fully local run kept all data in-house.</figcaption>
 </figure>
 
 <div class="xb-stats">
-  <div><b>4th of 17</b><span>on the Terminal-Bench-Science life board, using a fast, low-cost model</span></div>
+  <div><b>43 / 57</b><span>Terminal-Bench-Science life runs solved with Gemini 4 Carbon, and 18 of the 19 tasks solved at least once</span></div>
   <div><b>94 / 100</b><span>CompBioBench tasks solved, the top score among entries with the same model</span></div>
   <div><b>35 / 40</b><span>computational chemistry tasks solved, with no chemistry setup</span></div>
 </div>
@@ -282,4 +284,4 @@ Guides: the [Guide](/guide) and the [documentation](/docs). Code: [github.com/xc
 
 <p class="xb-note">If you try it on your own data, tell us where it needed your help first. That is the most useful feedback we can get.</p>
 
-<p class="xb-foot">Numbers come from the xcodon manuscript in preparation (November 2026) and are not yet peer reviewed.</p>
+<p class="xb-foot">Numbers come from the xcodon manuscript in preparation (December 2026) and are not yet peer reviewed.</p>
