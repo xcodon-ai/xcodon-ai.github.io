@@ -16,6 +16,8 @@ Install with one command:
 curl -fsSL https://xcodon.ai/install.sh | bash
 ```
 
+That command is for Linux, macOS and a WSL shell. **On Windows**, use the PowerShell installer. It sets up WSL2 and Ubuntu, then installs xcodon there. See [Windows (WSL2)](/windows-wsl).
+
 The script is `scripts/install.sh` in the xcodon repository. It needs no root access. It installs [uv](https://docs.astral.sh/uv/) and a Python 3.12 that uv manages, so it never touches your system Python. xcodon goes into its own environment. The `xcodon`, `coala`, `coala-runtime` and `xcrunner` commands land in `~/.local/bin`, or in `DIR/bin` with `--prefix DIR`.
 
 The repository is private for now. The installer finds xcodon in one of three ways:
@@ -32,7 +34,7 @@ xcodon --version
 
 The installer also reports which container engine works on this machine (Docker, Podman, xcrunner, Apptainer or Singularity). xcodon uses Docker by default and switches to xcrunner by itself when Docker is not usable. For Podman, Apptainer or Singularity, pass the engine when you create a project, for example `xcodon init myproject --container-engine apptainer`. The installer prints that command for you.
 
-On a desktop machine the installer adds a launcher with the xcodon icon: an xcodon app in `~/Applications` on macOS, or an app-menu entry on a Linux desktop. A click opens the web UI, and starts it first when it is not running. The web UI then runs in a terminal window. Closing that window stops it. The launcher keeps projects in `~/xcodon-projects`. There is no launcher on a cluster, over SSH, or on WSL.
+On a desktop machine the installer adds a launcher with the xcodon icon: an xcodon app in `~/Applications` on macOS, or an app-menu entry on a Linux desktop. A click opens the web UI, and starts it first when it is not running. The web UI then runs in a terminal window. Closing that window stops it. The launcher keeps projects in `~/xcodon-projects`. On Windows, the PowerShell installer adds xcodon to the Start menu. There is no launcher on a cluster or over SSH.
 
 Pass options after `bash -s --`, for example:
 

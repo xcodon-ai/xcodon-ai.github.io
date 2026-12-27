@@ -2,29 +2,64 @@
 
 xcodon runs on Windows inside **WSL2** (Windows Subsystem for Linux, version 2). It does not run on native Windows. Its tools need a Linux host: cwltool for CWL toolsets, xcrunner for containers, the terminal tab in the TUI, and `run_shell`. On native Windows, `xcodon` prints a short message and stops.
 
-## 1. Install WSL2 and Ubuntu
+## 1. Install with one command
 
-In PowerShell:
+You need Windows 11, or Windows 10 version 2004 or newer.
+
+The xcodon repository is private for now, so you need the wheel file. Download the latest `xcodon-<version>-py3-none-any.whl` from the [GitHub releases](https://github.com/xcodon-ai/xcodon/releases) page. Then open **PowerShell** from the Start menu as your normal user, not as administrator. Run this with the name of your file:
+
+```powershell
+& ([scriptblock]::Create((irm https://xcodon.ai/install.ps1))) -Wheel "$HOME\Downloads\xcodon-<version>-py3-none-any.whl"
+```
+
+If you have a GitHub token with read access to the repository, you do not need the wheel file. The installer then fetches the latest release:
+
+```powershell
+$env:GITHUB_TOKEN = "<token>"
+irm https://xcodon.ai/install.ps1 | iex
+```
+
+The installer does these steps and skips what is already there:
+
+1. **Turns on WSL.** Windows asks for administrator approval. Restart Windows when the installer says so, then run the same command again. It goes on from there.
+2. **Installs Ubuntu.** Ubuntu asks you to choose a user name and a password. When you then see a line that ends in `$`, type `exit` and press Enter.
+3. **Installs xcodon inside Ubuntu.** This runs the same `install.sh` as on Linux.
+4. **Adds xcodon to the Start menu.** A click opens the web UI in your browser. A terminal window stays open while it runs. Closing that window stops xcodon. Projects go into `~/xcodon-projects` in Ubuntu.
+
+Run the command again with a newer wheel to upgrade.
+
+| Option | What it does |
+|---|---|
+| `-Wheel PATH` | Install this wheel, a file or a web address. |
+| `-Version V` | Install xcodon version V instead of the latest. |
+| `-Distro NAME` | Use this WSL system instead of Ubuntu. It must exist already. |
+| `-NoLauncher` | Do not add xcodon to the Start menu. |
+| `-Check` | Report what this computer has. Change nothing. |
+| `-Uninstall` | Remove xcodon and its Start menu entry. WSL, Ubuntu and your projects stay. |
+
+Options need the longer form of the command, for example:
+
+```powershell
+& ([scriptblock]::Create((irm https://xcodon.ai/install.ps1))) -Check
+```
+
+## 2. Or install by hand
+
+Use these steps if the installer does not work on your computer, or if you want to set up WSL yourself. In PowerShell:
 
 ```powershell
 wsl --install -d Ubuntu
 ```
 
-Restart if Windows asks. Then open the **Ubuntu** app. Everything below runs in the Ubuntu shell.
-
-## 2. Install xcodon
-
-Use the xcodon installer. It supports WSL2. It needs no root access and installs its own Python, so you do not need `python3-venv`. It needs `curl` or `wget`, which Ubuntu has.
-
-Download the latest wheel (`xcodon-<version>-py3-none-any.whl`) from the [GitHub releases](https://github.com/xcodon-ai/xcodon/releases) page. Run the installer from inside Ubuntu and point it at the wheel:
+Restart if Windows asks. Then open the **Ubuntu** app and run the Linux installer there. It needs no root access and installs its own Python. Point it at the wheel you downloaded:
 
 ```bash
 curl -fsSL https://xcodon.ai/install.sh | bash -s -- --wheel /mnt/c/Users/<you>/Downloads/xcodon-<version>-py3-none-any.whl
 ```
 
-Without `--wheel`, the installer fetches the latest release itself through a logged-in `gh` or a `GITHUB_TOKEN`. Then open a new Ubuntu shell and check `xcodon --version`. The [Guide](/guide#install) lists all installer options.
+Without `--wheel`, it fetches the latest release through a logged-in `gh` or a `GITHUB_TOKEN`. Then open a new Ubuntu shell and check `xcodon --version`. The [Guide](/guide#install) lists all its options.
 
-The installer adds no desktop launcher on WSL. Start the web UI with `xcodon onboard` (see section 6).
+This way adds no Start menu entry. Start the web UI with `xcodon onboard` (see section 6).
 
 The release wheel includes the built web UI. A repo checkout (`uv pip install -e ".[dev]"`) also works, but it needs Python 3.12, 3.13 or 3.14, and it builds the UI with npm on first start (see section 6). Ubuntu 24.04 ships Python 3.12.
 
@@ -80,6 +115,8 @@ Microsoft tracks a Docker-compatible endpoint in [microsoft/WSL#40976](https://g
 
 ## 5. Run xcodon
 
+Open the **Ubuntu** app and run:
+
 ```bash
 cd ~/projects
 xcodon init myproject
@@ -89,6 +126,8 @@ xcodon run --project myproject
 Put API keys in the Ubuntu environment or in a `.env` file, as on Linux. Windows environment variables do not reach WSL.
 
 ## 6. Use the web workbench
+
+Click **xcodon** in the Start menu, or run this in Ubuntu:
 
 ```bash
 cd ~/projects
@@ -105,6 +144,8 @@ xcodon onboard
 
 | Symptom | Fix |
 |---|---|
+| The installer says `Ubuntu could not be installed` | Restart Windows if you have not done so since WSL was turned on. If the message names virtualization, turn it on in the computer's BIOS or UEFI settings. On a managed computer, your IT group may have to allow WSL. |
+| The installer says Ubuntu `runs on WSL 1` | Run `wsl --set-version Ubuntu 2` in PowerShell, with the name the installer shows. It keeps your files. Then run the installer again. |
 | `xcodon does not run on native Windows` | You ran it in PowerShell or cmd. Open the Ubuntu app and run it there. |
 | Projects are slow, or chmod fails | The project is under `/mnt/c`. Move it to `~/projects`. |
 | `Docker is not usable on this host; running Coala containers … on xcrunner` | Expected when Docker is not running. Start Docker, or keep xcrunner. |

@@ -3,7 +3,8 @@
 #
 #   curl -fsSL <url>/install.sh | bash
 #   curl -fsSL <url>/install.sh | bash -s -- --prefix /scratch/$USER/xcodon
-#   bash install.sh --wheel ./xcodon-0.6.1-py3-none-any.whl
+#   Windows, in PowerShell:  irm <url>/install.ps1 | iex   (runs this script inside WSL2)
+#   bash install.sh --wheel ./xcodon-0.6.2-py3-none-any.whl
 #
 # No root needed. uv supplies its own Python, so the system Python (an old CentOS 3.6, a conda
 # build with a broken sqlite) is never touched. xcodon goes into its own environment with the
@@ -88,7 +89,9 @@ case "$OS" in
     if grep -qi microsoft /proc/version 2>/dev/null; then IS_WSL=1; fi ;;
   Darwin) ;;
   MINGW* | MSYS* | CYGWIN*)
-    die "native Windows is not supported. Install WSL2 and run this script inside it:
+    die "this script does not run on Windows itself. Open PowerShell and run:
+  irm https://xcodon.ai/install.ps1 | iex
+It sets up WSL2 (Windows Subsystem for Linux) and installs xcodon there. By hand:
   https://xcodon-ai.github.io/windows-wsl" ;;
   *) die "unsupported operating system: $OS" ;;
 esac
@@ -319,7 +322,7 @@ PY
 
   die "could not find an xcodon package to install.
   xcodon is not on PyPI yet and its GitHub repository ($REPO) is private, so one of these is needed:
-    --wheel PATH_OR_URL        a wheel you were given, e.g. xcodon-0.6.1-py3-none-any.whl
+    --wheel PATH_OR_URL        a wheel you were given, e.g. xcodon-0.6.2-py3-none-any.whl
     gh auth login              then rerun (needs access to $REPO)
     GITHUB_TOKEN=<token>       a token with read access to $REPO"
 }
@@ -453,7 +456,10 @@ up() {
 } 2>/dev/null
 if up; then
   echo "The xcodon web UI is already running: \$URL"
-  if [ "\$(uname -s)" = Darwin ]; then open "\$URL"; else xdg-open "\$URL" >/dev/null 2>&1 & fi
+  if [ "\$(uname -s)" = Darwin ]; then open "\$URL"
+  elif command -v wslview >/dev/null 2>&1; then wslview "\$URL"
+  elif command -v explorer.exe >/dev/null 2>&1; then explorer.exe "\$URL"
+  else xdg-open "\$URL" >/dev/null 2>&1 & fi
   exit 0
 fi
 mkdir -p "$PROJECTS" && cd "$PROJECTS" || exit 1
@@ -467,13 +473,13 @@ EOF
 # The xcodon icon ships in the package (the web UI uses it). Copy it next to the launcher, where an
 # upgrade that moves the package's files does not break the link. Older releases have no icon;
 # the launcher then gets the desktop's default one.
-copy_icon() {
+copy_icon() {  # copy_icon [FILE] — FILE is a name in the package's brand folder
   local py src
   py="$("$UV" tool dir 2>/dev/null)/xcodon/bin/python"
   [ -x "$py" ] || return 1
-  src="$("$py" -I -c 'import importlib.util, pathlib
-p = pathlib.Path(importlib.util.find_spec("xcodon").origin).parent / "web/static/brand/xcodon-icon-512.png"
-print(p if p.is_file() else "")' 2>/dev/null)"
+  src="$("$py" -I -c 'import importlib.util, pathlib, sys
+p = pathlib.Path(importlib.util.find_spec("xcodon").origin).parent / "web/static/brand" / sys.argv[1]
+print(p if p.is_file() else "")' "${1:-xcodon-icon-512.png}" 2>/dev/null)"
   [ -n "$src" ] && cp "$src" "$ICON_FILE"
 }
 
@@ -538,6 +544,13 @@ EOF
 }
 
 install_launcher() {
+  # On WSL the desktop is Windows: install.ps1 makes a Start menu entry that runs this script. Its
+  # icon file holds at most 256 pixels.
+  if [ "$WANT_LAUNCHER" = 1 ] && [ "$IS_WSL" = 1 ]; then
+    write_launcher
+    copy_icon apple-touch-icon.png || true
+    return 0
+  fi
   [ "$WANT_LAUNCHER" = 1 ] && has_desktop || return 0
   write_launcher
   case "$OS" in
