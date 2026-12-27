@@ -6,16 +6,9 @@ xcodon runs on Windows inside **WSL2** (Windows Subsystem for Linux, version 2).
 
 You need Windows 11, or Windows 10 version 2004 or newer.
 
-The xcodon repository is private for now, so you need the wheel file. Download the latest `xcodon-<version>-py3-none-any.whl` from the [GitHub releases](https://github.com/xcodon-ai/xcodon/releases) page. Then open **PowerShell** from the Start menu as your normal user, not as administrator. Run this with the name of your file:
+Open **PowerShell** from the Start menu as your normal user, not as administrator. Then run:
 
 ```powershell
-& ([scriptblock]::Create((irm https://xcodon.ai/install.ps1))) -Wheel "$HOME\Downloads\xcodon-<version>-py3-none-any.whl"
-```
-
-If you have a GitHub token with read access to the repository, you do not need the wheel file. The installer then fetches the latest release:
-
-```powershell
-$env:GITHUB_TOKEN = "<token>"
 irm https://xcodon.ai/install.ps1 | iex
 ```
 
@@ -26,18 +19,18 @@ The installer does these steps and skips what is already there:
 3. **Installs xcodon inside Ubuntu.** This runs the same `install.sh` as on Linux.
 4. **Adds xcodon to the Start menu.** A click opens the web UI in your browser. A terminal window stays open while it runs. Closing that window stops xcodon. Projects go into `~/xcodon-projects` in Ubuntu.
 
-Run the command again with a newer wheel to upgrade.
+Run the same command again to upgrade.
 
 | Option | What it does |
 |---|---|
-| `-Wheel PATH` | Install this wheel, a file or a web address. |
+| `-Wheel PATH` | Install this wheel, a file or a web address, instead of the latest release. |
 | `-Version V` | Install xcodon version V instead of the latest. |
 | `-Distro NAME` | Use this WSL system instead of Ubuntu. It must exist already. |
 | `-NoLauncher` | Do not add xcodon to the Start menu. |
 | `-Check` | Report what this computer has. Change nothing. |
 | `-Uninstall` | Remove xcodon and its Start menu entry. WSL, Ubuntu and your projects stay. |
 
-Options need the longer form of the command, for example:
+To pass an option, use the longer form of the command, for example:
 
 ```powershell
 & ([scriptblock]::Create((irm https://xcodon.ai/install.ps1))) -Check
@@ -51,13 +44,13 @@ Use these steps if the installer does not work on your computer, or if you want 
 wsl --install -d Ubuntu
 ```
 
-Restart if Windows asks. Then open the **Ubuntu** app and run the Linux installer there. It needs no root access and installs its own Python. Point it at the wheel you downloaded:
+Restart if Windows asks. Then open the **Ubuntu** app and run the Linux installer there. It needs no root access and installs its own Python:
 
 ```bash
-curl -fsSL https://xcodon.ai/install.sh | bash -s -- --wheel /mnt/c/Users/<you>/Downloads/xcodon-<version>-py3-none-any.whl
+curl -fsSL https://xcodon.ai/install.sh | bash
 ```
 
-Without `--wheel`, it fetches the latest release through a logged-in `gh` or a `GITHUB_TOKEN`. Then open a new Ubuntu shell and check `xcodon --version`. The [Guide](/guide#install) lists all its options.
+Then open a new Ubuntu shell and check `xcodon --version`. The [Guide](/guide#install) lists all its options.
 
 This way adds no Start menu entry. Start the web UI with `xcodon onboard` (see section 6).
 

@@ -27,8 +27,8 @@
 #   --uninstall        remove xcodon (projects and settings are kept)
 #   -h, --help
 #
-# Where xcodon comes from, first match wins: --wheel; PyPI; a GitHub release, read through a
-# logged-in `gh` or $GITHUB_TOKEN (needed while the repository is private).
+# Where xcodon comes from, first match wins: --wheel; PyPI; the GitHub release, read
+# through a logged-in `gh`, with $GITHUB_TOKEN, or without an account.
 set -euo pipefail
 
 REPO="${XCODON_REPO:-xcodon-ai/xcodon}"
@@ -144,23 +144,20 @@ prefix_env() {
 prefix_env
 export PATH="$BIN_DIR:$PATH"
 
-fetch() {  # fetch URL OUTFILE [extra curl/wget header]
-  if have curl; then
-    if [ -n "${3:-}" ]; then curl -fsSL -H "$3" -o "$2" "$1"; else curl -fsSL -o "$2" "$1"; fi
-  elif have wget; then
-    if [ -n "${3:-}" ]; then wget -q --header="$3" -O "$2" "$1"; else wget -q -O "$2" "$1"; fi
+fetch() {  # fetch URL OUTFILE
+  if have curl; then curl -fsSL -o "$2" "$1"
+  elif have wget; then wget -q -O "$2" "$1"
   else
     die "neither curl nor wget is installed"
   fi
 }
 url_ok() { fetch "$1" "$TMP/probe" 2>/dev/null; }
 
-fetch_github_asset() {  # fetch_github_asset API_URL OUTFILE — a private release asset
-  local auth="Authorization: Bearer $GITHUB_TOKEN" accept="Accept: application/octet-stream"
+fetch_github() {  # fetch_github API_URL OUTFILE ACCEPT [TOKEN]
   if have curl; then
-    curl -fsSL -H "$auth" -H "$accept" -o "$2" "$1"
+    curl -fsSL -H "Accept: $3" ${4:+-H "Authorization: Bearer $4"} -o "$2" "$1"
   else
-    wget -q --header="$auth" --header="$accept" -O "$2" "$1"
+    wget -q --header="Accept: $3" ${4:+--header="Authorization: Bearer $4"} -O "$2" "$1"
   fi
 }
 
@@ -294,13 +291,12 @@ resolve_source() {
     fi
   fi
 
-  if [ -n "${GITHUB_TOKEN:-}" ]; then
-    local api="https://api.github.com/repos/$REPO/releases/${VERSION:+tags/v$VERSION}"
-    [ -n "$VERSION" ] || api="${api}latest"
-    local auth="Authorization: Bearer $GITHUB_TOKEN"
-    if fetch "$api" "$TMP/release.json" "$auth" 2>/dev/null; then
-      local asset
-      asset="$("$UV" run --no-project --python "$PY_VERSION" python - "$TMP/release.json" <<'PY'
+  # A token that is expired or has no access fails even on a public repository: then try without it.
+  local api="https://api.github.com/repos/$REPO/releases/${VERSION:+tags/v$VERSION}" token asset
+  [ -n "$VERSION" ] || api="${api}latest"
+  for token in ${GITHUB_TOKEN:+"$GITHUB_TOKEN"} ""; do
+    fetch_github "$api" "$TMP/release.json" "application/vnd.github+json" "$token" 2>/dev/null || continue
+    asset="$("$UV" run --no-project --python "$PY_VERSION" python - "$TMP/release.json" <<'PY'
 import json, sys
 release = json.load(open(sys.argv[1]))
 for a in release.get("assets", []):
@@ -309,22 +305,20 @@ for a in release.get("assets", []):
         break
 PY
 )"
-      if [ -n "$asset" ]; then
-        local url="${asset%% *}" name="${asset##* }"
-        if fetch_github_asset "$url" "$TMP/$name" 2>/dev/null; then
-          SPEC="$TMP/$name"
-          say "source:  GitHub release via GITHUB_TOKEN ($name)"
-          return
-        fi
-      fi
+    [ -n "$asset" ] || continue
+    if fetch_github "${asset%% *}" "$TMP/${asset##* }" "application/octet-stream" "$token" 2>/dev/null; then
+      SPEC="$TMP/${asset##* }"
+      say "source:  GitHub release (${asset##* })"
+      return
     fi
-  fi
+  done
 
-  die "could not find an xcodon package to install.
-  xcodon is not on PyPI yet and its GitHub repository ($REPO) is private, so one of these is needed:
-    --wheel PATH_OR_URL        a wheel you were given, e.g. xcodon-0.6.2-py3-none-any.whl
-    gh auth login              then rerun (needs access to $REPO)
-    GITHUB_TOKEN=<token>       a token with read access to $REPO"
+  die "could not download xcodon${VERSION:+ $VERSION} from https://github.com/$REPO/releases
+  Check your internet connection${VERSION:+ and the version number}. GitHub also limits requests from a shared
+  network: then wait an hour, or use one of these:
+    --wheel PATH_OR_URL        a wheel you downloaded, e.g. xcodon-0.6.2-py3-none-any.whl
+    gh auth login              then rerun
+    GITHUB_TOKEN=<token>       a GitHub token"
 }
 
 # ---------------------------------------------------------------------------------------------

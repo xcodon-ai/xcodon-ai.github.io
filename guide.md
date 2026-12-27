@@ -20,11 +20,7 @@ That command is for Linux, macOS and a WSL shell. **On Windows**, use the PowerS
 
 The script is `scripts/install.sh` in the xcodon repository. It needs no root access. It installs [uv](https://docs.astral.sh/uv/) and a Python 3.12 that uv manages, so it never touches your system Python. xcodon goes into its own environment. The `xcodon`, `coala`, `coala-runtime` and `xcrunner` commands land in `~/.local/bin`, or in `DIR/bin` with `--prefix DIR`.
 
-The repository is private for now. The installer finds xcodon in one of three ways:
-
-- a wheel file you were given: `curl -fsSL https://xcodon.ai/install.sh | bash -s -- --wheel xcodon-<version>-py3-none-any.whl`;
-- the latest GitHub release, through a logged-in [`gh`](https://cli.github.com/) (`gh auth login` first);
-- the latest GitHub release, through a `GITHUB_TOKEN` with read access to the repository.
+The installer downloads the latest [release from GitHub](https://github.com/xcodon-ai/xcodon/releases). To install a wheel file you already have, pass it with `--wheel`.
 
 The installer adds a block to your shell startup file (`~/.bashrc`, `~/.bash_profile` on macOS, or `~/.zshrc`). That block reads `~/.xcodon/env.sh` (`DIR/env.sh` with `--prefix DIR`), which puts xcodon on your `PATH`. Open a new terminal, then check:
 

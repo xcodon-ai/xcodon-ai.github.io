@@ -18,7 +18,7 @@
 #   -Check          report what this computer has; change nothing
 #   -Uninstall      remove xcodon and its Start menu entry (WSL, Ubuntu and projects are kept)
 #
-# $env:GITHUB_TOKEN is passed on to install.sh, which needs it while the repository is private.
+# $env:GITHUB_TOKEN is passed on to install.sh, which can use it to read GitHub.
 #
 # Keep this file plain ASCII: Windows PowerShell 5.1 misreads anything else.
 param(
