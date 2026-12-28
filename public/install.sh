@@ -4,7 +4,7 @@
 #   curl -fsSL <url>/install.sh | bash
 #   curl -fsSL <url>/install.sh | bash -s -- --prefix /scratch/$USER/xcodon
 #   Windows, in PowerShell:  irm <url>/install.ps1 | iex   (runs this script inside WSL2)
-#   bash install.sh --wheel ./xcodon-0.6.2-py3-none-any.whl
+#   bash install.sh --wheel ./xcodon-0.6.3-py3-none-any.whl
 #
 # No root needed. uv supplies its own Python, so the system Python (an old CentOS 3.6, a conda
 # build with a broken sqlite) is never touched. xcodon goes into its own environment with the
@@ -27,8 +27,9 @@
 #   --uninstall        remove xcodon (projects and settings are kept)
 #   -h, --help
 #
-# Where xcodon comes from, first match wins: --wheel; PyPI; the GitHub release, read
-# through a logged-in `gh`, with $GITHUB_TOKEN, or without an account.
+# Where xcodon comes from: --wheel, or the GitHub release, read through a logged-in `gh`, with
+# $GITHUB_TOKEN, or without an account. Never PyPI: xcodon is not there, and anybody could take
+# the name.
 set -euo pipefail
 
 REPO="${XCODON_REPO:-xcodon-ai/xcodon}"
@@ -273,12 +274,6 @@ resolve_source() {
     return
   fi
 
-  if url_ok "https://pypi.org/pypi/xcodon/${VERSION:+$VERSION/}json"; then
-    SPEC="xcodon${VERSION:+==$VERSION}"
-    say "source:  PyPI ($SPEC)"
-    return
-  fi
-
   local tag=""
   if have gh && gh auth status >/dev/null 2>&1; then
     tag="${VERSION:+v$VERSION}"
@@ -316,7 +311,7 @@ PY
   die "could not download xcodon${VERSION:+ $VERSION} from https://github.com/$REPO/releases
   Check your internet connection${VERSION:+ and the version number}. GitHub also limits requests from a shared
   network: then wait an hour, or use one of these:
-    --wheel PATH_OR_URL        a wheel you downloaded, e.g. xcodon-0.6.2-py3-none-any.whl
+    --wheel PATH_OR_URL        a wheel you downloaded, e.g. xcodon-0.6.3-py3-none-any.whl
     gh auth login              then rerun
     GITHUB_TOKEN=<token>       a GitHub token"
 }
@@ -648,7 +643,7 @@ if [ "$IS_HPC" = 1 ] || [ -n "${SSH_CONNECTION:-}" ]; then
 
 On a remote host the web UI listens on this machine only. From your own computer:
   ssh -L 8420:localhost:8420 $(whoami)@$(hostname -f 2>/dev/null || hostname)
-then open http://localhost:8420
+then open the link that xcodon onboard prints there
 EOF
 fi
 if [ "$IS_HPC" = 1 ]; then
@@ -658,8 +653,11 @@ say ""
 say "Uninstall: bash install.sh --uninstall${PREFIX:+ --prefix $PREFIX}"
 
 # Offer to start it now, only when someone is at a terminal to answer (`curl | bash` reads the
-# script from stdin, so the answer comes from /dev/tty).
-if [ -n "$LAUNCHER" ] && [ -t 1 ]; then
+# script from stdin, so the answer comes from /dev/tty). Not on Windows: install.ps1 waits for
+# this script to end before it adds the Start menu entry.
+offer_start() {
+  { [ -n "$LAUNCHER" ] && [ "$IS_WSL" = 0 ] && [ -t 1 ]; } || return 0
+  local answer
   printf '\nStart the web UI now? [Y/n] '
   if answer="$( { head -n 1 </dev/tty; } 2>/dev/null )"; then
     case "$answer" in
@@ -669,4 +667,5 @@ if [ -n "$LAUNCHER" ] && [ -t 1 ]; then
   else
     say ""
   fi
-fi
+}
+offer_start
